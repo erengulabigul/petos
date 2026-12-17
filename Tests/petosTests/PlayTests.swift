@@ -2,6 +2,7 @@ import XCTest
 @testable import petos
 
 final class UpdaterTests: XCTestCase {
+    #if canImport(AppKit)  // yalnızca Mac (güncelleyici)
     func testVersionCompare() {
         XCTAssertTrue(Updater.isNewer("1.2.0", than: "1.1.0"))
         XCTAssertTrue(Updater.isNewer("v1.10", than: "1.9.9"))
@@ -10,7 +11,9 @@ final class UpdaterTests: XCTestCase {
         XCTAssertFalse(Updater.isNewer("1.1.9", than: "1.2.0"))
         XCTAssertFalse(Updater.isNewer("v1.2.0", than: "1.2.0"))
     }
+    #endif
 
+    #if canImport(AppKit)  // yalnızca Mac (güncelleyici)
     func testParseRelease() throws {
         let json = """
         {"tag_name": "v1.2.0", "body": "Yenilikler",
@@ -24,6 +27,7 @@ final class UpdaterTests: XCTestCase {
         XCTAssertNil(Updater.parse(Data(#"{"tag_name": "v1.2.0", "assets": []}"#.utf8)), "zip yoksa sürüm yok sayılır")
         XCTAssertNil(Updater.parse(Data("bozuk".utf8)))
     }
+    #endif
 }
 
 final class LearningTests: XCTestCase {
