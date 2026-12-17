@@ -274,7 +274,8 @@ final class CatCareTests: XCTestCase {
         food = 0
         cat.needs.hunger = 0.9
         cat.timer = 0
-        XCTAssertTrue(run(30) { self.cat.speech?.contains("😾") == true || self.cat.speech?.contains("😿") == true && self.cat.goal == nil && self.cat.state == .sitting })
+        // kaba varır, boş olduğunu görür: söylenir ve yanında oturur
+        XCTAssertTrue(run(30) { self.cat.goal == nil && self.cat.state == .sitting && self.cat.bowlCooldown > 0 })
         XCTAssertEqual(cat.state, .sitting)
         XCTAssertEqual(sounds.last, .meow)
         XCTAssertGreaterThan(cat.bowlCooldown, 0)
