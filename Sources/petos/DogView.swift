@@ -238,10 +238,18 @@ final class DogView: NSView {
             .font: NSFont.monospacedSystemFont(ofSize: 12, weight: .bold),
             .foregroundColor: NSColor(srgbRed: 0.24, green: 0.13, blue: 0.06, alpha: 1),
         ]
-        let str = NSAttributedString(string: s, attributes: attrs)
-        let sz = str.size()
+        let para = NSMutableParagraphStyle()
+        para.alignment = .center
+        para.lineBreakMode = .byWordWrapping
+        var at = attrs
+        at[.paragraphStyle] = para
+        let str = NSAttributedString(string: s, attributes: at)
         // balonun kalabileceği alan: panel ∩ ekran
         let area = (screenClip.map { $0.intersection(bounds) } ?? bounds).insetBy(dx: 2, dy: 2)
+        // uzun sözler alt satıra geçer: balon hiçbir zaman alandan geniş olmaz
+        let maxText = max(60, min(220, area.width - 14))
+        let fit = str.boundingRect(with: NSSize(width: maxText, height: 400), options: [.usesLineFragmentOrigin])
+        let sz = NSSize(width: ceil(min(fit.width, maxText)), height: ceil(fit.height))
         var box = NSRect(x: centerX - sz.width / 2 - 7, y: bottom + 5, width: sz.width + 14, height: sz.height + 8)
         var tail = true
         if box.maxY > area.maxY, !area.isEmpty {
@@ -270,7 +278,8 @@ final class DogView: NSView {
             NSColor.white.setFill()
             NSRect(x: tx - 4, y: box.minY - 0.5, width: 8, height: 2.5).fill()
         }
-        str.draw(at: NSPoint(x: box.minX + 7, y: box.minY + 4))
+        str.draw(with: NSRect(x: box.minX + 7, y: box.minY + 4, width: sz.width, height: sz.height),
+                 options: [.usesLineFragmentOrigin])
     }
 
     private static let heartRows = [".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."]

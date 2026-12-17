@@ -39,9 +39,11 @@ final class PreviewTests: XCTestCase {
             },
             Scene(title: "Yatıyor (komut)") { d in d.state = .lying },
             Scene(title: "Halatı sallıyor") { d in carry(.rope)(d); d.state = .tugging; d.tugSolo = true },
+            Scene(title: "Uzun balon") { d in d.say("Neler yapabildiğim 🐶 menüsünde, ✨ bölümünde!") },
+            Scene(title: "Kısa balon") { d in d.say("Hav!") },
         ]
 
-        let cell = NSSize(width: 240, height: 150)
+        let cell = NSSize(width: 280, height: 200)
         let zoom: CGFloat = 2
         let cols = 4
         let rows = (scenes.count + cols - 1) / cols + 1
