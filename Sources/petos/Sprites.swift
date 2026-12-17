@@ -679,6 +679,9 @@ enum Rig {
         c.inkEdges(of: layerFarHind, against: [layerNearHind, layerNearFront])
         c.inkEdges(of: layerFarFront, against: [layerNearHind, layerNearFront])
 
+        // 4b) kıyafet (kafa ve kulak üstüne biner)
+        if look.cloth != .none { drawCloth(look.cloth, look.clothColor.mat, p, ha, &c) }
+
         // 5) kafa
         drawHead(p, ha, &c, sway: (sx, sy))
 

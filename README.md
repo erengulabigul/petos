@@ -17,7 +17,7 @@ macOS için küçük bir masaüstü hayvanı. Karamel pencerelerin üstünde gez
 - **Fotoğraf:** Menüden Karamel'in o anki hâlinin çerçeveli bir fotoğrafı Resimler › petos klasörüne kaydedilir ve panoya kopyalanır.
 - **Mevsim süsleri:** Yılbaşında (15 Aralık – 6 Ocak) Noel şapkası, çam ağacı ve kar; Cadılar Bayramı'nda (20 Ekim – 1 Kasım) cadı şapkası ve kabak; baharda (21 Mart – 31 Mayıs) çiçekler; yazın (Haziran – Ağustos) güneş gözlüğü. Ayarlardan belirli bir mevsim seçilebilir ya da kapatılabilir.
 - **Doğum günü:** Doğum gününde (varsayılan: kurulduğu gün, ayarlardan değiştirilebilir) parti şapkası takar, yatağının yanında pasta olur, konfeti yağar, özel dansını yapıp yaşını söyler.
-- **Dolap:** Tasma, bandana ya da papyon (altı renk) ve yuvarlak gözlük / güneş gözlüğü. Menüden ya da ayarlardan önizlemeyle seçilir; fotoğraflarda da görünür.
+- **Dolap:** Kazak, çizgili tişört, yağmurluk ya da süper kahraman pelerini; tasma, bandana ya da papyon (altı renk); yuvarlak gözlük / güneş gözlüğü. Menüden ya da ayarlardan önizlemeyle seçilir; fotoğraflarda da görünür.
 - **Lazer noktası:** İmlecin ucunda kırmızı bir nokta; Karamel kovalar, üstüne atlar ama nokta hep kaçar. Bir süre sonra yorulur.
 - **Günlük:** Menüdeki 📔 Günlük'te o gün neler yaptığınız yazar (oyun, mama, ödül, okşanma, uyku, numaralar, dans, karşılama, mola, fotoğraf) ve Karamel'in kısa bir notu. Son iki hafta saklanır.
 - **Güncelleme:** Yeni sürüm çıkınca menüde görünür, tek tıkla kurulup yeniden açılır.

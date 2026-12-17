@@ -60,7 +60,8 @@ KULLANIM
   cadı şapkası ve kabak · Bahar (21 Mart – 31 Mayıs) çiçekler · Yaz (Haziran – Ağustos) güneş gözlüğü.
 • Doğum günü: o gün parti şapkası takar, yatağın yanında pasta olur, konfeti yağar, özel dansını yapar.
   Tarih varsayılan olarak kurduğun gün; Ayarlar'dan değiştirebilirsin.
-• Dolap: 🐶 menüsü → 👕 Dolap. Tasma, bandana, papyon (6 renk), yuvarlak gözlük ya da güneş gözlüğü.
+• Dolap: 🐶 menüsü → 👕 Dolap. Kazak, tişört, yağmurluk, pelerin; tasma, bandana, papyon (6 renk);
+  yuvarlak gözlük ya da güneş gözlüğü.
 • Lazer noktası: 🐶 menüsü → Oyuncaklar → 🔴 Lazer noktası. Karamel kırmızı noktayı kovalar, üstüne atlar
   ama hiç yakalayamaz. Yorulunca bırakır; menüden tekrar tıklayınca da kapanır.
 • Günlük: 🐶 menüsü → 📔 Günlük. Bugün neler yaptığınızı ve Karamel'in notunu yazar; önceki günler de orada.
@@ -90,7 +91,7 @@ AYARLAR (🐶 menüsü → Ayarlar…)
 • Mola hatırlatıcısı ve süresi
 • Kısayollar (top at, gizle/göster). Seçtiğin kısayolu başka bir uygulama kullanıyorsa burada uyarı çıkar.
 • Tam ekranda görünmeme, ekran paylaşımında görünmeme
-• Dolap: boynundaki aksesuar, rengi, gözlük (önizlemeyle)
+• Dolap: kıyafet ve rengi, boynundaki aksesuar ve rengi, gözlük (önizlemeyle)
 • Müzikle dans, mevsim süsleri (takvime göre / belirli bir mevsim / kapalı), yılbaşında kar, doğum günü
 • Yeni sürümleri denetleme (açıkken günde iki kez GitHub'a yeni sürüm var mı diye sorar)
 

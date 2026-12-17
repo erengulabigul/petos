@@ -228,7 +228,8 @@ final class NewFunTests: XCTestCase {
 
     func testLooksKeepImageSize() {
         let plain = Sprites.image(.stand(0))
-        for look in [Look(neck: .collar), Look(neck: .bandana, color: .blue), Look(neck: .bowtie), Look(eyes: .round), Look(eyes: .sun)] {
+        for look in [Look(neck: .collar), Look(neck: .bandana, color: .blue), Look(neck: .bowtie), Look(eyes: .round), Look(eyes: .sun),
+                     Look(cloth: .sweater), Look(cloth: .tshirt), Look(cloth: .raincoat), Look(cloth: .cape)] {
             let img = Sprites.image(.stand(0), look: look)
             XCTAssertEqual(img.size, plain.size)
             XCTAssertNotEqual(img.tiffRepresentation, plain.tiffRepresentation, "\(look) görünmeli")

@@ -92,6 +92,8 @@ final class Prefs: ObservableObject {
     @Published var neckItem: NeckItem { didSet { d.set(neckItem.rawValue, forKey: "neckItem"); changed() } }
     @Published var wearColor: WearColor { didSet { d.set(wearColor.rawValue, forKey: "wearColor"); changed() } }
     @Published var eyewear: Eyewear { didSet { d.set(eyewear.rawValue, forKey: "eyewear"); changed() } }
+    @Published var cloth: Cloth { didSet { d.set(cloth.rawValue, forKey: "cloth"); changed() } }
+    @Published var clothColor: WearColor { didSet { d.set(clothColor.rawValue, forKey: "clothColor"); changed() } }
     /// Doğum günü (varsayılan: ilk kurulduğu gün)
     @Published var birthday: Date { didSet { d.set(birthday.timeIntervalSince1970, forKey: "birthday"); changed() } }
     /// Yılbaşında masaüstüne kar yağsın
@@ -124,6 +126,8 @@ final class Prefs: ObservableObject {
         neckItem = NeckItem(rawValue: get("neckItem", "")) ?? .none
         wearColor = WearColor(rawValue: get("wearColor", "")) ?? .red
         eyewear = Eyewear(rawValue: get("eyewear", "")) ?? .none
+        cloth = Cloth(rawValue: get("cloth", "")) ?? .none
+        clothColor = WearColor(rawValue: get("clothColor", "")) ?? .blue
         // ilk açılış günü kaydedilir: doğum günü varsayılan olarak o gün
         if defaults.object(forKey: "firstLaunch") == nil { defaults.set(Date().timeIntervalSince1970, forKey: "firstLaunch") }
         let first = defaults.double(forKey: "firstLaunch")

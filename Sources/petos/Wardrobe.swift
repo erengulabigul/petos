@@ -60,6 +60,23 @@ enum WearColor: String, CaseIterable, Identifiable {
     }
 }
 
+/// Kıyafet (gövde)
+enum Cloth: String, CaseIterable, Identifiable {
+    case none, sweater, tshirt, raincoat, cape
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .none: return "Hiçbiri"
+        case .sweater: return "Kazak"
+        case .tshirt: return "Çizgili tişört"
+        case .raincoat: return "Yağmurluk"
+        case .cape: return "Süper kahraman pelerini"
+        }
+    }
+    /// Rengi seçilebilir mi (yağmurluk hep sarı)
+    var colorable: Bool { self != .none && self != .raincoat }
+}
+
 /// Gözlük
 enum Eyewear: String, CaseIterable, Identifiable {
     case none, round, sun
@@ -79,6 +96,8 @@ struct Look: Hashable {
     var neck: NeckItem = .none
     var color: WearColor = .red
     var eyes: Eyewear = .none
+    var cloth: Cloth = .none
+    var clothColor: WearColor = .blue
 
     static let plain = Look()
 }
@@ -170,6 +189,100 @@ extension Rig {
         }
         c.ellipse(hp(ctr), V2(0.75, 0.75) * k, .yellow, layer: L, bias: 1)
         c.darkenEdges(of: L)
+    }
+
+    // MARK: Kıyafet
+
+    /// Gövdeyi kaplayan kıyafet: gövdenin kendi gölgesini korur, kenarı koyu bir dikişle ayrılır.
+    /// Karnın altındaki saçaklı tüyler ve arka bacaklar açıkta kalır.
+    static func drawCloth(_ cloth: Cloth, _ m: Mat, _ p: RigPose, _ ha: V2, _ c: inout Canvas) {
+        let nb = body(p, neckBase), ne = ha + V2(-2, 4)
+        let axis = ne - nb
+        let len2 = max(1e-6, vdot(axis, axis))
+        func neckT(_ q: V2) -> Double { vdot(q - nb, axis) / len2 }
+        func local(_ q: V2) -> V2 { rotate(q - p.origin, -p.pitch) }
+        let L = layerBody
+        var cloth_: Set<Int> = []
+
+        if cloth == .cape {
+            // sırttan sarkan pelerin: alt kenarı dalgalı, kalçanın arkasında savrulur
+            let ph = 2 * Double.pi * p.furPhase
+            func hem(_ lx: Double) -> Double { 2.2 + 1.3 * sin(lx * 0.55 + ph) + (lx > 4 ? -(lx - 4) * 0.5 : 0) }
+            let flare = body(p, V2(-25.5, 1.5 + 2.0 * sin(ph)))
+            let before = c
+            fillWorldTriangle(body(p, V2(-13, -8.6)), flare, body(p, V2(-14, hem(-14) + 0.8)), layer: L, &c) { x, y in
+                (m, (x + y) % 5 == 0 ? 0 : 1)
+            }
+            for i in 0..<c.mat.count where c.mat[i] != before.mat[i] || c.layer[i] != before.layer[i] { cloth_.insert(i) }
+            for y in 0..<c.h {
+                for x in 0..<c.w {
+                    let i = y * c.w + x
+                    guard c.layer[i] == L, c.mat[i] == .coat else { continue }
+                    let q = Canvas.center(x, y), l = local(q)
+                    guard l.x >= -18, l.x <= 10.5, neckT(q) < 0.2, l.y < hem(l.x) else { continue }
+                    c.mat[i] = m
+                    // kumaş: üstte parlak, eteğe doğru koyulaşır
+                    c.tone[i] = l.y < -6 ? 2 : (l.y > hem(l.x) - 1.3 ? 0 : 1)
+                    cloth_.insert(i)
+                }
+            }
+        } else {
+            let back: Double = cloth == .tshirt ? -5 : (cloth == .raincoat ? -14 : -9)
+            let neckEnd: Double = cloth == .tshirt ? 0.12 : (cloth == .sweater ? 0.5 : 0.32)
+            let main: Mat = cloth == .raincoat ? .yellow : m
+            for y in 0..<c.h {
+                for x in 0..<c.w {
+                    let i = y * c.w + x
+                    guard c.layer[i] == L, c.mat[i] == .coat else { continue }
+                    let q = Canvas.center(x, y), l = local(q)
+                    // karnın altındaki saçaklar açıkta kalır
+                    guard l.x >= back, neckT(q) <= neckEnd, l.y < 7.4 || neckT(q) > -0.2 else { continue }
+                    var t = c.tone[i], mat = main
+                    switch cloth {
+                    case .sweater:
+                        if l.x < back + 1.8 || neckT(q) > neckEnd - 0.13 {
+                            t = (x + y) % 2 == 0 ? 0 : 1             // lastik örgü: bel ve boğaz
+                        } else if (x + y / 2) % 3 == 0 {
+                            t = max(0, t - 1)                         // örgü dokusu
+                        }
+                    case .tshirt:
+                        if (y / 2) % 2 == 0 { mat = .hatWhite; t = max(1, t) }
+                    case .raincoat:
+                        if l.x < back + 1.3 { t = 0 }                 // etek kenarı
+                    default:
+                        break
+                    }
+                    c.mat[i] = mat
+                    c.tone[i] = min(3, max(0, t))
+                    cloth_.insert(i)
+                }
+            }
+            if cloth == .raincoat {
+                // ensede kapüşon
+                let u = axis / len2.squareRoot()
+                let n = V2(-u.y, u.x)
+                let hood = nb + axis * 0.55 - n * 4.2
+                let before = c
+                c.ellipse(hood, V2(3.0, 2.4), rot: atan2(u.y, u.x), .yellow, layer: L, bias: -1)
+                for i in 0..<c.mat.count where c.mat[i] != before.mat[i] { cloth_.insert(i) }
+                // iki düğme
+                for k in [0.0, 1.0] {
+                    let b = body(p, V2(4.5 + k * 3.2, 2.6))
+                    let (bx, by) = Canvas.px(b)
+                    let bi = by * c.w + bx
+                    if c.inside(bx, by), cloth_.contains(bi) { c.mat[bi] = .orange; c.tone[bi] = 0 }
+                }
+            }
+        }
+        // kıyafetle tüyün birleştiği yerde koyu dikiş
+        var seam: [Int] = []
+        for i in cloth_ {
+            let x = i % c.w, y = i / c.w
+            if [(1, 0), (-1, 0), (0, 1), (0, -1)].contains(where: { c.inside(x + $0.0, y + $0.1) && c.mat[(y + $0.1) * c.w + x + $0.0] == .coat }) {
+                seam.append(i)
+            }
+        }
+        for i in seam where c.mat[i] != .orange { c.tone[i] = 0 }
     }
 
     // MARK: Boyun

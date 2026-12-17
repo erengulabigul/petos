@@ -162,14 +162,25 @@ final class PreviewTests: XCTestCase {
 
     /// Tasma ve bandana yakından: her kare büyük
     func testRenderNeckCloseup() throws {
+        try renderCloseup([Look(), Look(neck: .collar, color: .red), Look(neck: .bandana, color: .blue)], "neck.png")
+    }
+
+    /// Kıyafetler yakından
+    func testRenderClothes() throws {
+        try renderCloseup([Look(cloth: .sweater, clothColor: .red), Look(cloth: .tshirt, clothColor: .blue),
+                           Look(cloth: .raincoat), Look(cloth: .cape, clothColor: .red),
+                           Look(hat: .santa, neck: .collar, color: .green, cloth: .sweater, clothColor: .green)], "clothes.png")
+    }
+
+    private func renderCloseup(_ looks: [Look], _ name: String) throws {
         guard let dir = ProcessInfo.processInfo.environment["PETOS_PREVIEW_DIR"] else {
             throw XCTSkip("önizleme istenmedi")
         }
         try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
-        let looks: [Look] = [Look(), Look(neck: .collar, color: .red), Look(neck: .bandana, color: .blue)]
         let frames: [Frame] = [.stand(0), .walk(3), .run(2), .sit(0), .sleep(0), .lie(0), .eat(0), .tug(0)]
         let z: CGFloat = 4
-        let cw = Sprites.imageSize.width * z + 12, ch = Sprites.imageSize.height * z + 12
+        let cw = Sprites.imageSize.width * z + 12
+        let ch = (Sprites.imageSize.height + CGFloat(Sprites.hatRows) * Sprites.scale) * z + 12
         let out = NSImage(size: NSSize(width: cw * CGFloat(frames.count), height: ch * CGFloat(looks.count)))
         out.lockFocus()
         NSColor(srgbRed: 0.93, green: 0.95, blue: 0.97, alpha: 1).setFill()
@@ -184,7 +195,7 @@ final class PreviewTests: XCTestCase {
         }
         out.unlockFocus()
         let png = NSBitmapImageRep(data: out.tiffRepresentation!)!.representation(using: .png, properties: [:])!
-        try png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("neck.png"))
+        try png.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name))
     }
 
     /// Yatak yanı süsleri (iki kare) ve doğum günü fotoğrafı

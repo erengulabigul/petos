@@ -77,6 +77,13 @@ struct SettingsView: View {
             Section("Dolap") {
                 HStack(alignment: .center, spacing: 16) {
                     VStack(alignment: .leading) {
+                        Picker("Üstünde", selection: $prefs.cloth) {
+                            ForEach(Cloth.allCases) { Text($0.label).tag($0) }
+                        }
+                        Picker("Kıyafet rengi", selection: $prefs.clothColor) {
+                            ForEach(WearColor.allCases) { Text("\($0.swatch) \($0.label)").tag($0) }
+                        }
+                        .disabled(!prefs.cloth.colorable)
                         Picker("Boynunda", selection: $prefs.neckItem) {
                             ForEach(NeckItem.allCases) { Text($0.label).tag($0) }
                         }
@@ -88,7 +95,8 @@ struct SettingsView: View {
                             ForEach(Eyewear.allCases) { Text($0.label).tag($0) }
                         }
                     }
-                    let img = Sprites.image(.sit(0), look: Look(neck: prefs.neckItem, color: prefs.wearColor, eyes: prefs.eyewear))
+                    let img = Sprites.image(.stand(0), look: Look(neck: prefs.neckItem, color: prefs.wearColor, eyes: prefs.eyewear,
+                                                                   cloth: prefs.cloth, clothColor: prefs.clothColor))
                     Image(nsImage: img)
                         .interpolation(.none)
                         .resizable()
@@ -116,6 +124,6 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 660)   // küçük ekranlara da sığsın; içerik kaydırılabilir
+        .frame(width: 480, height: 680)   // küçük ekranlara da sığsın; içerik kaydırılabilir
     }
 }

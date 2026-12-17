@@ -792,7 +792,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
                       dog.onBark?(.small)
                   }),
                 F(emoji: "👕", title: "Dolap",
-                  text: "Tasma, bandana, papyon ve gözlük tak; rengini seç.\n🐶 menüsü → Dolap. Fotoğraflarda da görünür.",
+                  text: "Kazak, tişört, yağmurluk, pelerin; tasma, bandana, papyon, gözlük.\n🐶 menüsü → Dolap. Fotoğraflarda da görünür.",
                   action: { [unowned self] in openSettings() }),
                 F(emoji: "🎃", title: "Mevsim süsleri",
                   text: "Yılbaşı: şapka, ağaç, kar · Cadılar Bayramı: cadı şapkası, kabak\nBahar: çiçekler · Yaz: güneş gözlüğü. Ayarlar'dan seçilir.",
@@ -819,7 +819,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let season = prefs.holidayMode.season()
         let party = isBirthday
         dog.season = season
-        var look = Look(neck: prefs.neckItem, color: prefs.wearColor, eyes: prefs.eyewear)
+        var look = Look(neck: prefs.neckItem, color: prefs.wearColor, eyes: prefs.eyewear,
+                        cloth: prefs.cloth, clothColor: prefs.clothColor)
         look.hat = party ? .party : season?.hat
         if look.eyes == .none, season == .summer { look.eyes = .sun }   // yazın güneş gözlüğü
         dog.look = look
@@ -882,9 +883,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             i.state = on ? .on : .off
             i.indentationLevel = 1
         }
+        header("Üstünde")
+        for (i, k) in Cloth.allCases.enumerated() { choice(k.label, on: prefs.cloth == k, #selector(setCloth(_:)), i) }
+        header("Kıyafet rengi")
+        for (i, c) in WearColor.allCases.enumerated() {
+            choice("\(c.swatch) \(c.label)", on: prefs.clothColor == c, #selector(setClothColor(_:)), i)
+        }
         header("Boynunda")
         for (i, n) in NeckItem.allCases.enumerated() { choice(n.label, on: prefs.neckItem == n, #selector(setNeck(_:)), i) }
-        header("Rengi")
+        header("Boyun aksesuarı rengi")
         for (i, c) in WearColor.allCases.enumerated() {
             choice("\(c.swatch) \(c.label)", on: prefs.wearColor == c, #selector(setWearColor(_:)), i)
         }
@@ -909,6 +916,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         admireLook()
     }
 
+    @objc func setCloth(_ sender: NSMenuItem) {
+        guard Cloth.allCases.indices.contains(sender.tag) else { return }
+        prefs.cloth = Cloth.allCases[sender.tag]
+        admireLook()
+    }
+
+    @objc func setClothColor(_ sender: NSMenuItem) {
+        guard WearColor.allCases.indices.contains(sender.tag) else { return }
+        prefs.clothColor = WearColor.allCases[sender.tag]
+        if !prefs.cloth.colorable { prefs.cloth = .sweater }
+        admireLook()
+    }
+
     @objc func setEyewear(_ sender: NSMenuItem) {
         guard Eyewear.allCases.indices.contains(sender.tag) else { return }
         prefs.eyewear = Eyewear.allCases[sender.tag]
@@ -919,8 +939,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     private func admireLook() {
         setHidden(false)
         guard dog.state != .held else { return }
-        let none = prefs.neckItem == .none && prefs.eyewear == .none
-        dog.say(none ? "Böyle de yakışıklıyım!" : ["Yakıştı mı?", "Çok şık oldum!", "Bayıldım! 🐶"].randomElement()!, for: 2)
+        let none = prefs.neckItem == .none && prefs.eyewear == .none && prefs.cloth == .none
+        let line: String
+        switch prefs.cloth {
+        case .cape: line = ["Süper Karamel geldi! 🦸", "Uçabilirim sanki!"].randomElement()!
+        case .raincoat: line = "Yağmur yağsın, ıslanmam! ☔"
+        case .sweater: line = ["Sıcacık oldum!", "Kazağım çok yumuşak!"].randomElement()!
+        default: line = ["Yakıştı mı?", "Çok şık oldum!", "Bayıldım! 🐶"].randomElement()!
+        }
+        dog.say(none ? "Böyle de yakışıklıyım!" : line, for: 2)
         dog.onBark?(.small)
     }
 
