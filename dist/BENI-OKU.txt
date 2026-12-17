@@ -6,7 +6,8 @@ Terminal'i aç (Spotlight'ta "Terminal" yaz), şu satırı yapıştırıp Enter'
     curl -fsSL https://raw.githubusercontent.com/erengulabigul/petos/main/install.sh | bash
 
 Eski sürümü kendisi kapatır, yenisini kurar ve açar. Hiçbir uyarıyla uğraşmazsın.
-Güncellemek için aynı satırı tekrar çalıştırman yeterli.
+1.2.0'dan sonra güncellemeler kendiliğinden gelir: yeni sürüm çıkınca 🐶 menüsünde
+"⬆️ Yeni sürüm … — Yükle" yazar, tıklaman yeterli. İstersen aynı satırı tekrar da çalıştırabilirsin.
 
 DMG İLE KURULUM (eski sürüm varsa: önce 🐶 menüsünden Çıkış yap, sonra yenisini üstüne kopyala)
 1) petos uygulamasını yandaki "Applications" (Uygulamalar) klasörüne sürükle.
@@ -31,9 +32,20 @@ KULLANIM
 • Karamel bir pencerenin başlık çubuğunu kapatıyorsa ⌘ (Command) tuşunu basılı tutup altına tıklayabilirsin.
 • Yatak: Karamel'i tutup yatağına bırakırsan orada kalır (uyur, yatar, oturur).
   Yataktan dışarı bırakırsan yine gezmeye başlar. Yatağı sürükleyip istediğin yere koyabilirsin.
-• Top: 🐶 menüsünden "Top at" ya da her yerden Control+Option+T (imlecin olduğu yerden atar).
-  Topu tutup fırlatabilir, tıklayıp zıplatabilirsin. Karamel koşup getirir ve imlecin dibine bırakır.
-  Topu ekrandan kaldırmak için: 🐶 menüsü → "Topu kaldır".
+• Oyuncaklar: 🐶 menüsü → Oyuncaklar. Top için her yerden Control+Option+T de olur (imlecin olduğu yerden atar).
+  Oyuncakları tutup fırlatabilir, tıklayıp zıplatabilirsin.
+  - Top: Karamel koşup getirir ve imlecin dibine bırakır.
+  - Kemik: bir süre kemirir, sonra çoğu zaman toprağa gömer. Bir süre sonra hatırlayıp gidip çıkarır.
+    Tümseğe tıklarsan kemik dışarı fırlar.
+  - Halat: ağzındayken halatı fareyle tutup çek, çekiştirirsiniz. Sertçe çekersen bırakabilir,
+    o zaman halat sende kalır, bırakınca fırlar. Hafif tutarsan Karamel kazanır ("Benim!").
+  - Tilki: ağzında taşır, bazen ona sarılıp yatar, gece tilkisini alıp yatağına götürür.
+    Tilkiyi de ağzından tutup çekiştirebilirsin.
+  Hepsini ekrandan kaldırmak için: Oyuncaklar → "Oyuncakları topla".
+• Komutlar: 🐶 menüsü → Komutlar → Otur, Yat, Gel (imlecin yanına gelir), Bekle (bir süre yerinden ayrılmaz).
+• Ödül ver: Karamel bir numara yaptıktan hemen sonra (10 saniye içinde) ödül verirsen o numarayı
+  öğrenir ve daha sık yapar. Menünün üstünde en iyi öğrendiği numara görünür.
+• Pencerenin üstündeyken bazen kenarından sarkar. Üstünde durduğu pencere kapanınca ürküp zıplar.
 • Mama: Karamel acıkınca mama kabına gider. Kap boşsa bir kez ister ve yanında bekler.
   Kaba tıklayınca dolar, gelip yer. Dolu bir kap birkaç öğün yeter.
   Kabı da sürükleyip istediğin yere koyabilirsin.
@@ -47,8 +59,10 @@ KULLANIM
 • Gizle / göster: 🐶 menüsünden ya da her yerden Control+Option+H.
 • Tam ekran uygulamalarda görünmez (ayarlardan değiştirilebilir).
 • Birden fazla ekran varsa diğer ekranlara da geçer.
-• Menü çubuğundaki 🐶: Karamel'i çağır (imlecin olduğu ekrana gelir), yatağına yatır, Top at, Topu kaldır,
-  Mamayı doldur, Yatağı / Mama kabını göster, Gizle, Mola hatırlatıcısı, Açılışta başlat, Ses, Ayarlar, Çıkış.
+• Menü çubuğundaki 🐶: en üstte Karamel'in tokluğu, keyfi ve son mama zamanı yazar. Altında: çağır
+  (imlecin olduğu ekrana gelir), yatağına yatır, Mamayı doldur, Ödül ver, Komutlar, Oyuncaklar,
+  Yatağı / Mama kabını göster, Gizle, Mola hatırlatıcısı, Açılışta başlat, Ses, Ayarlar,
+  Güncellemeleri denetle, Çıkış.
 
 AYARLAR (🐶 menüsü → Ayarlar…)
 • Köpeğin adı
@@ -57,5 +71,6 @@ AYARLAR (🐶 menüsü → Ayarlar…)
 • Mola hatırlatıcısı ve süresi
 • Kısayollar (top at, gizle/göster). Seçtiğin kısayolu başka bir uygulama kullanıyorsa burada uyarı çıkar.
 • Tam ekranda görünmeme, ekran paylaşımında görünmeme
+• Yeni sürümleri denetleme (açıkken günde iki kez GitHub'a yeni sürüm var mı diye sorar)
 
 Gereken: macOS 13 (Ventura) veya daha yeni.

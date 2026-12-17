@@ -21,8 +21,14 @@ enum Frame: Hashable {
     case stretch        // gerinme (ön eğilip popo havada)
     case yawn           // esneme
     case alert          // kulaklar dik, dikkat kesilmiş
+    case tug(Int)       // 0..<2 halat / oyuncak çekiştirme: geriye yaslanıp kafa sallar
+    case chew(Int)      // 0..<2 yatarken patilerinin arasındaki kemiği kemiriyor
+    case dig(Int)       // 0..<2 ön patilerle toprak kazıyor
     case jump, fall, held
 }
+
+/// Ağızda ne var: hiçbir şey, top (rig içinde çizilir), başka bir oyuncak (ağız kapalı, oyuncağı DogView çizer)
+enum Carry: Hashable { case none, ball, bite }
 
 enum Sprites {
     /// Geometri birimi başına piksel küçültme (iri, tıknaz pikseller için)
@@ -44,16 +50,28 @@ enum Sprites {
     static let runDuty = 0.32
     static var runCycleDistance: CGFloat { CGFloat(runStride / runDuty / unit) * scale }
 
-    private struct Key: Hashable { let f: Frame; let carry: Bool }
+    private struct Key: Hashable { let f: Frame; let carry: Carry }
     private static var cache: [Key: NSImage] = [:]
 
-    /// carry: ağzında top var
-    static func image(_ f: Frame, carry: Bool = false) -> NSImage {
+    static var imageSize: CGSize { CGSize(width: CGFloat(gridW) * scale, height: CGFloat(gridH) * scale) }
+
+    /// Ağzın ortası (görüntü koordinatı, punto, sol-üst köken). Oyuncaklar buraya çizilir.
+    static func mouthPoint(_ f: Frame) -> CGPoint { point(Rig.mouth(Rig.pose(for: f))) }
+
+    /// Yatarken sarıldığı oyuncağın yeri (görüntü koordinatı): ön patilerin önü, çenenin altı
+    static func cuddlePoint(_ f: Frame) -> CGPoint {
+        let p = Rig.pose(for: f)
+        return point(V2(Rig.body(p, Rig.chest).x + 9.5, Rig.groundY - 4.2))
+    }
+
+    private static func point(_ v: V2) -> CGPoint { CGPoint(x: v.x / unit * Double(scale), y: v.y / unit * Double(scale)) }
+
+    static func image(_ f: Frame, carry: Carry = .none) -> NSImage {
         let key = Key(f: f, carry: carry)
         if let img = cache[key] { return img }
         var c = Canvas()
         var p = Rig.pose(for: f)
-        if carry { p.carry = true; p.tongue = false; p.mouthOpen = false }
+        if carry != .none { p.carry = true; p.carryBall = carry == .ball; p.tongue = false; p.mouthOpen = false }
         Rig.draw(p, on: &c)
         let img = c.makeImage(scale: scale)
         cache[key] = img
@@ -297,7 +315,8 @@ struct RigPose {
     var eyesClosed = false
     var happyEyes = false      // "^ ^"
     var mouthOpen = false
-    var carry = false          // ağzında top
+    var carry = false          // ağzında bir şey var (ağız kapalı)
+    var carryBall = true       // ağızdaki şey top mu (rig çizer); değilse oyuncağı DogView çizer
     var facingSign = 1.0       // tuval hep sağa bakar
     var tongue = false
     var furPhase = 0.0         // tüy salınımı (0..1), harekete bağlı
@@ -471,6 +490,37 @@ enum Rig {
                       LegPose(paw: V2(s.x + 8, groundY), metaRot: -1.45),
                       LegPose(paw: V2(h.x + 7, groundY), metaRot: -1.35),
                       LegPose(paw: V2(h.x + 8, groundY), metaRot: -1.35)]
+        case .tug(let k):
+            // geriye yaslanıp çekiyor: arka alçak, kafa aşağıda ve öne uzanmış, kafayı iki yana sallar
+            p.origin = V2(27.5, 28.5)
+            p.pitch = -0.12
+            p.headOffset = V2(3.5, 7.5)
+            p.headRot = k == 0 ? 0.30 : 0.48
+            p.earRot = k == 0 ? -0.3 : 0.35
+            p.tailRot = k == 0 ? -0.55 : -0.2
+            p.furPhase = Double(k) * 0.5
+            let s = body(p, shoulder), h = body(p, hip)
+            p.legs = [LegPose(paw: V2(s.x + 6.5, groundY), metaRot: -0.5), LegPose(paw: V2(s.x + 4.5, groundY), metaRot: -0.5),
+                      LegPose(paw: V2(h.x + 3.5, groundY), metaRot: -0.6), LegPose(paw: V2(h.x + 5.5, groundY), metaRot: -0.6)]
+        case .chew(let k):
+            p = pose(for: .lie(0))
+            p.headOffset = V2(6.5, 12.5 + Double(k) * 0.6)
+            p.headRot = 0.28 + Double(k) * 0.08
+            p.happyEyes = k == 1
+            p.tailRot = k == 0 ? 0.6 : 1.0
+            p.furPhase = Double(k) * 0.25
+        case .dig(let k):
+            p = pose(for: .stretch)
+            p.headOffset = V2(3, 7)
+            p.headRot = 0.25
+            p.earRot = -0.2
+            p.tailRot = k == 0 ? -0.6 : -0.3
+            p.furPhase = Double(k) * 0.5
+            let s = body(p, shoulder)
+            p.legs[0] = k == 0 ? LegPose(paw: V2(s.x + 11, groundY), metaRot: -1.3)
+                               : LegPose(paw: V2(s.x + 7, groundY - 4), metaRot: 0.6)
+            p.legs[1] = k == 0 ? LegPose(paw: V2(s.x + 6, groundY - 3), metaRot: 0.6)
+                               : LegPose(paw: V2(s.x + 10, groundY), metaRot: -1.3)
         case .jump:
             p.furPhase = 0.25
             p.pitch = -0.3
@@ -649,6 +699,12 @@ enum Rig {
         }
     }
 
+    /// Ağızdaki oyuncağın tuval koordinatı (drawHead'deki top konumuyla aynı)
+    static func mouth(_ p: RigPose) -> V2 {
+        let a = body(p, headAnchor) + p.headOffset
+        return a + rotate(V2(6.2, 7.6) * headScale, p.headRot)
+    }
+
     static func drawHead(_ p: RigPose, _ a: V2, _ c: inout Canvas, sway: (Int, Int) = (0, 0)) {
         let r = p.headRot, k = headScale
         func hp(_ x: Double, _ y: Double) -> V2 { a + rotate(V2(x, y) * k, r) }
@@ -667,7 +723,7 @@ enum Rig {
         } else if p.tongue {
             c.ellipse(hp(5.0, 6.8), V2(1.4, 1.8) * k, rot: r, .tongue, layer: L)
         }
-        if p.carry {
+        if p.carry && p.carryBall {
             // tenis topu: ağzın önünde, arka üst kısmı dudağın arkasında
             let (bx, by) = Canvas.px(hp(6.2, 7.6))
             let R = 3.7
@@ -686,6 +742,8 @@ enum Rig {
                     c.set(xx, yy, .ball, tone: t, layer: L)
                 }
             }
+        }
+        if p.carry {
             // ağız köşesi
             let (mx, my) = Canvas.px(hp(4.6, 5.0))
             c.set(mx, my, .mouth, layer: L)

@@ -6,12 +6,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     let prefs = Prefs()
     let world = World()
     lazy var dog = Dog(world: world)
-    lazy var ball = Ball(world: world)
+    /// Bütün oyuncaklar (her türden bir tane)
+    lazy var toys: [Toy] = ToyKind.allCases.map { Toy($0, world: world) }
+    func toy(_ k: ToyKind) -> Toy { toys.first { $0.kind == k }! }
+    var toyCtls: [ToyController] = []
+    let updater = Updater()
     var panel: NSPanel!
     var view: DogView!
     var bed: BedController!
     var bowl: BowlController!
-    var ballCtl: BallController!
     var settings: SettingsWindowController!
     let barks = BarkPlayer()
 
@@ -21,7 +24,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     // menü
     var statusItem: NSStatusItem!
-    var callItem: NSMenuItem!, putToBedItem: NSMenuItem!, throwItem: NSMenuItem!, removeBallItem: NSMenuItem!
+    var callItem: NSMenuItem!, putToBedItem: NSMenuItem!, throwItem: NSMenuItem!, removeToysItem: NSMenuItem!
+    var fullItem: NSMenuItem!, moodItem: NSMenuItem!, mealItem: NSMenuItem!, trickItem: NSMenuItem!
+    var treatItem: NSMenuItem!, updateItem: NSMenuItem!
     var bedMenuItem: NSMenuItem!, bowlMenuItem: NSMenuItem!
     var hideItem: NSMenuItem!, breakMenuItem: NSMenuItem!, loginMenuItem: NSMenuItem!, soundMenuItem: NSMenuItem!
 
@@ -45,10 +50,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     var activeSince = CACurrentMediaTime()
     var lastReminder = -Double.infinity
 
+    // güncelleme
+    let launchedAt = CACurrentMediaTime()
+    var announcedVersion: String?
+
     func cg(_ p: NSPoint) -> CGPoint { CGPoint(x: p.x, y: world.primaryHeight - p.y) }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         dog.needs = Needs.load(from: .standard)
+        dog.learning = Learning.load(from: .standard)
+        dog.onLearned = { [weak self] in self.map { $0.dog.learning.save(to: .standard) } }
         world.refresh()
         dog.spawn()
 
@@ -69,11 +80,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         dog.onEating = { [weak self] e in self?.bowl.eating = e }
         bowl.onFill = { [weak self] in self?.dog.bowlFilled() }
 
-        // top
-        ballCtl = BallController(ball: ball)
-        ballCtl.primaryHeight = { [unowned self] in world.primaryHeight }
-        dog.ball = ball
-        ball.onThrown = { [weak self] in self?.dog.ballThrown() }
+        // oyuncaklar
+        for t in toys {
+            let c = ToyController(toy: t)
+            c.primaryHeight = { [unowned self] in world.primaryHeight }
+            toyCtls.append(c)
+            t.onThrown = { [weak self] t in self?.dog.toyThrown(t) }
+        }
+        dog.toys = toys
         dog.cursor = { [unowned self] in cg(NSEvent.mouseLocation) }
         dog.onBark = { [weak self] kind in self?.barks.play(kind) }
 
@@ -120,6 +134,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         dnc.addObserver(forName: Notification.Name("com.petos.debug.throwBall"), object: nil, queue: .main) { [weak self] _ in
             self?.throwBallFromMenu()
         }
+        dnc.addObserver(forName: Notification.Name("com.petos.debug.throwToy"), object: nil, queue: .main) { [weak self] n in
+            guard let self, let k = (n.object as? String).flatMap(ToyKind.init) else { return }
+            k == .treat ? giveTreat() : throwToy(k)
+        }
+        dnc.addObserver(forName: Notification.Name("com.petos.debug.command"), object: nil, queue: .main) { [weak self] n in
+            guard let self, let i = (n.object as? String).flatMap(Int.init), Command.allCases.indices.contains(i) else { return }
+            dog.command(Command.allCases[i])
+        }
         dnc.addObserver(forName: Notification.Name("com.petos.debug.hungry"), object: nil, queue: .main) { [weak self] _ in
             guard let self else { return }
             dog.hunger = 0.95
@@ -137,6 +159,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     func applicationWillTerminate(_ notification: Notification) {
         if hidden { dog.needs.catchUp(elapsed: CACurrentMediaTime() - hiddenAt) }
         dog.needs.save(to: .standard)
+        dog.learning.save(to: .standard)
     }
 
     // MARK: - Menü
@@ -151,11 +174,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             i.target = self
             return i
         }
+        // durum
+        fullItem = menu.addItem(withTitle: "", action: nil, keyEquivalent: "")
+        moodItem = menu.addItem(withTitle: "", action: nil, keyEquivalent: "")
+        mealItem = menu.addItem(withTitle: "", action: nil, keyEquivalent: "")
+        trickItem = menu.addItem(withTitle: "", action: nil, keyEquivalent: "")
+        menu.addItem(.separator())
+        updateItem = item("", #selector(installUpdate))
+        updateItem.isHidden = true
         callItem = item("", #selector(callDog))
         putToBedItem = item("", #selector(putToBed))
-        throwItem = item("Top at", #selector(throwBallFromMenu))
-        removeBallItem = item("Topu kaldır", #selector(removeBall))
         _ = item("Mamayı doldur", #selector(fillBowl))
+        treatItem = item("Ödül ver", #selector(giveTreatFromMenu))
+
+        let commands = NSMenu()
+        for (i, c) in Command.allCases.enumerated() {
+            let ci = commands.addItem(withTitle: c.title, action: #selector(commandFromMenu(_:)), keyEquivalent: "")
+            ci.target = self
+            ci.tag = i
+        }
+        menu.addItem(withTitle: "Komutlar", action: nil, keyEquivalent: "").submenu = commands
+
+        let toyMenu = NSMenu()
+        toyMenu.autoenablesItems = true
+        for k in ToyKind.throwable {
+            let ti = toyMenu.addItem(withTitle: "\(k.name) at", action: #selector(throwToyFromMenu(_:)), keyEquivalent: "")
+            ti.target = self
+            ti.representedObject = k.rawValue
+            if k == .ball { throwItem = ti }
+        }
+        toyMenu.addItem(.separator())
+        removeToysItem = toyMenu.addItem(withTitle: "Oyuncakları topla", action: #selector(removeToys), keyEquivalent: "")
+        removeToysItem.target = self
+        menu.addItem(withTitle: "Oyuncaklar", action: nil, keyEquivalent: "").submenu = toyMenu
         menu.addItem(.separator())
         bedMenuItem = item("Yatağı göster", #selector(toggleBed))
         bowlMenuItem = item("Mama kabını göster", #selector(toggleBowl))
@@ -168,6 +219,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         _ = item("Ayarlar…", #selector(openSettings), key: ",")
         menu.addItem(.separator())
         menu.addItem(withTitle: "petos \(SystemWatch.version)", action: nil, keyEquivalent: "")
+        if Updater.canUpdate { _ = item("Güncellemeleri denetle…", #selector(checkForUpdates)) }
         menu.addItem(withTitle: "Çıkış", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         statusItem.menu = menu
     }
@@ -175,7 +227,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     func menuNeedsUpdate(_ menu: NSMenu) { updateMenu() }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        if item == removeBallItem { return ball.exists }
+        if item == removeToysItem { return toys.contains { $0.exists } }
         if item == loginMenuItem { return Bundle.main.bundleIdentifier != nil }   // `swift run` ile paket yok
         return true
     }
@@ -193,6 +245,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         breakMenuItem.state = prefs.breakReminders ? .on : .off
         soundMenuItem.state = prefs.soundEnabled ? .on : .off
         loginMenuItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        updateStatusLines()
+        if let r = updater.available {
+            updateItem.isHidden = false
+            updateItem.title = updater.installing ? "⬇️ Yeni sürüm \(r.version) indiriliyor…" : "⬆️ Yeni sürüm \(r.version) — Yükle"
+        } else {
+            updateItem.isHidden = true
+        }
         func show(_ sc: Shortcut?, on item: NSMenuItem) {
             item.keyEquivalent = sc?.keyEquivalent ?? ""
             item.keyEquivalentModifierMask = sc?.menuModifiers ?? []
@@ -242,7 +301,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         var behavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         if !prefs.hideInFullScreen { behavior.insert(.fullScreenAuxiliary) }
         let sharing: NSWindow.SharingType = prefs.hideFromCapture ? .none : .readOnly
-        for p in [panel, ballCtl.panel, bed.panel, bowl.panel] as [NSWindow] {
+        for p in [panel, bed.panel, bowl.panel] as [NSWindow] + toyCtls.map(\.panel) {
             if p.collectionBehavior != behavior { p.collectionBehavior = behavior }
             if p.sharingType != sharing { p.sharingType = sharing }
         }
@@ -302,28 +361,155 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     /// Menüden: ekranın üst kısmından Karamel'in olduğu tarafa doğru at
-    @objc func throwBallFromMenu() {
+    func throwToy(_ k: ToyKind) {
         setHidden(false)
+        let t = toy(k)
+        if t.carried { dog.dropToy() }
         let a = world.area(at: dog.x)
         let fromRight = dog.x < a.frame.midX
         let start = CGPoint(x: fromRight ? a.frame.maxX - 80 : a.frame.minX + 80, y: a.topY + 60)
         let v = CGVector(dx: (fromRight ? -1 : 1) * .random(in: 450...800), dy: .random(in: -300 ... -100))
-        ball.throwFrom(start, velocity: v)
+        t.throwFrom(start, velocity: v)
     }
 
-    /// Kısayoldan: imlecin olduğu yerden, imlecin gittiği yöne
+    @objc func throwBallFromMenu() { throwToy(.ball) }
+
+    @objc func throwToyFromMenu(_ sender: NSMenuItem) {
+        guard let k = (sender.representedObject as? String).flatMap(ToyKind.init) else { return }
+        throwToy(k)
+    }
+
+    /// Kısayoldan: topu imlecin olduğu yerden, imlecin gittiği yöne
     func throwBallFromCursor() {
         setHidden(false)
+        let ball = toy(.ball)
+        if ball.carried { dog.dropToy() }
         let m = cg(NSEvent.mouseLocation)
         let dir: CGFloat = dog.x > m.x ? 1 : -1
         let v = CGVector(dx: dir * .random(in: 300...650), dy: .random(in: -650 ... -350))
         ball.throwFrom(m, velocity: v)
     }
 
-    @objc func removeBall() {
-        ball.remove()
-        dog.ballRemoved()
-        ballCtl.sync()
+    /// Ödül: Karamel'in biraz önüne, yukarıdan düşer. Az önce bir numara yaptıysa onu öğrenir.
+    func giveTreat() {
+        setHidden(false)
+        let t = toy(.treat)
+        if t.carried { return }
+        if dog.state == .held { return }
+        dog.treatGiven()
+        let a = world.area(at: dog.x)
+        var px = dog.x + dog.facing * .random(in: 50...90)
+        px = min(max(px, a.frame.minX + 20), a.frame.maxX - 20)
+        let top = max(a.topY + 10, dog.y - dog.bodyH - 60)
+        t.throwFrom(CGPoint(x: px, y: top), velocity: CGVector(dx: 0, dy: -120))
+    }
+
+    @objc func giveTreatFromMenu() { giveTreat() }
+
+    @objc func commandFromMenu(_ sender: NSMenuItem) {
+        guard Command.allCases.indices.contains(sender.tag) else { return }
+        setHidden(false)
+        dog.command(Command.allCases[sender.tag])
+    }
+
+    func remove(_ t: Toy) {
+        if t.carried { dog.cuddling = false }
+        t.remove()
+        dog.toyRemoved(t)
+        for c in toyCtls where c.toy === t { c.sync() }
+    }
+
+    @objc func removeToys() {
+        for t in toys where t.exists { remove(t) }
+    }
+
+    // MARK: - Durum satırları
+
+    private func bar(_ v: Double) -> String {
+        let n = Int((min(1, max(0, v)) * 5).rounded())
+        return String(repeating: "●", count: n) + String(repeating: "○", count: 5 - n)
+    }
+
+    private func updateStatusLines() {
+        let n = dog.needs
+        fullItem.title = "🍖 Tokluk   \(bar(1 - n.hunger))"
+        moodItem.title = "😊 Keyif     \(bar(n.mood))"
+        if let m = n.lastMeal {
+            let f = RelativeDateTimeFormatter()
+            f.locale = Locale(identifier: "tr_TR")
+            f.unitsStyle = .full
+            let ago = Date().timeIntervalSince(m) < 60 ? "az önce" : f.localizedString(for: m, relativeTo: Date())
+            mealItem.title = "🕐 Son mama: \(ago)"
+        } else {
+            mealItem.title = "🕐 Son mama: henüz yok"
+        }
+        if let (t, level) = dog.learning.favorite {
+            trickItem.title = "⭐ En sevdiği numara: \(t.title) (\(level)/\(Learning.maxLevel))"
+            trickItem.isHidden = false
+        } else {
+            trickItem.isHidden = true
+        }
+    }
+
+    // MARK: - Güncelleme
+
+    private func autoCheckForUpdates(_ now: Double) {
+        guard prefs.autoUpdate, Updater.canUpdate, !updater.installing, now - launchedAt > 10 else { return }
+        if let last = updater.lastCheck, Date().timeIntervalSince(last) < 12 * 3600 { return }
+        updater.check { [weak self] result in
+            guard let self, case let .available(r) = result, announcedVersion != r.version else { return }
+            announcedVersion = r.version
+            if !hidden, dog.state != .held {
+                dog.say("Yeni sürümüm var! 🐶 menüsüne bak", for: 5)
+                dog.onBark?(.double)
+            }
+        }
+    }
+
+    @objc func checkForUpdates() {
+        updater.check { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case let .available(r):
+                announcedVersion = r.version
+                confirmInstall(r)
+            case let .upToDate(v):
+                alert("petos güncel", "En son sürüm (\(v)) kurulu.")
+            case let .failed(msg):
+                alert("Denetlenemedi", msg)
+            }
+        }
+    }
+
+    @objc func installUpdate() {
+        guard let r = updater.available else { return }
+        confirmInstall(r)
+    }
+
+    private func confirmInstall(_ r: Updater.Release) {
+        let a = NSAlert()
+        a.messageText = "petos \(r.version) kurulsun mu?"
+        let notes = r.notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        a.informativeText = (notes.isEmpty ? "" : String(notes.prefix(600)) + "\n\n")
+            + "\(prefs.dogName) birkaç saniyeliğine kapanıp yeni sürümle geri gelecek."
+        a.addButton(withTitle: "Yükle")
+        a.addButton(withTitle: "Sonra")
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        dog.needs.save(to: .standard)
+        dog.learning.save(to: .standard)
+        updater.install(r) { [weak self] err in
+            if let err { self?.alert("Güncelleme kurulamadı", err) }
+        }
+        updateMenu()
+    }
+
+    private func alert(_ title: String, _ text: String) {
+        let a = NSAlert()
+        a.messageText = title
+        a.informativeText = text
+        NSApp.activate(ignoringOtherApps: true)
+        a.runModal()
     }
 
     // MARK: - Gizle / göster
@@ -336,11 +522,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let now = CACurrentMediaTime()
         bed.suppressed = h
         bowl.suppressed = h
-        ballCtl.suppressed = h
+        for c in toyCtls { c.suppressed = h }
         if h {
             hiddenAt = now
             panel.orderOut(nil)
-            ballCtl.sync()
+            for c in toyCtls { c.sync() }
             stopTimer()               // gizliyken hiç çalışmaz
         } else {
             dog.needs.catchUp(elapsed: now - hiddenAt)
@@ -366,8 +552,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
            !world.bounds.insetBy(dx: -10, dy: -10).contains(dog.center) {
             dog.spawn()
         }
-        if ball.exists, !ball.carried, !world.bounds.contains(CGPoint(x: ball.x, y: ball.y)) {
-            removeBall()
+        for t in toys where t.exists && !t.carried && !world.bounds.contains(CGPoint(x: t.x, y: t.y)) {
+            remove(t)
         }
     }
 
@@ -420,6 +606,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
         if idle > 5 * 60 { activeSince = now }            // 5 dakika ara = mola verilmiş say
         barks.quiet = prefs.muteDuringCalls && SystemWatch.microphoneInUse()
+        autoCheckForUpdates(now)
         guard prefs.breakReminders else { return }
         if now - activeSince > Double(prefs.breakMinutes) * 60, now - lastReminder > 15 * 60 {
             lastReminder = now
@@ -452,12 +639,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let buttons = NSEvent.pressedMouseButtons != 0
 
         // Akıcı animasyon gerekmiyorsa (uyuyor, oturuyor, yatakta) döngü yavaşlar: pil tasarrufu
-        if dog.isLively || ball.isMoving || view.dragging || buttons || dog.cursorNear(mouse) { lastLively = now }
+        let toyMoving = toys.contains { $0.isMoving }
+        if dog.isLively || toyMoving || view.dragging || view.tugDrag || buttons || dog.cursorNear(mouse) { lastLively = now }
         let lively = now - lastLively < 1.0
 
         // Pencere listesi: köpek ya da top bir pencerenin üstündeyse sık, değilse seyrek okunur
         let onWindow = dog.platformID.map { !World.isGround($0) } ?? (dog.state == .airborne || dog.state == .climbing)
-        let ballOnWindow = ball.exists && !ball.carried && (ball.platformID.map { !World.isGround($0) } ?? true)
+        let ballOnWindow = toys.contains { $0.onWindow && !$0.buried }
         worldClock += dt
         if worldClock >= (lively || onWindow || ballOnWindow ? 0.1 : 0.5) {
             worldClock = 0
@@ -471,9 +659,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         if saveClock >= 30 { saveClock = 0; dog.needs.save(to: .standard) }
 
         dog.trackMouse(mouse, buttons: buttons, dt: dt)
-        ball.update(dt)
+        for t in toys { t.update(dt) }
         dog.update(dt)
-        ballCtl.sync()
+        for c in toyCtls { c.sync() }
 
         let c = dog.center
         func half(_ v: CGFloat) -> CGFloat { (v * 2).rounded() / 2 }
@@ -485,8 +673,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
         // Fare köpeğin üstündeyse tıklamaları yakala, değilse alttaki pencerelere geçir.
         // ⌘ basılıyken her zaman geçirir: köpek bir pencerenin başlık çubuğunu kapatıyorsa altına tıklanabilsin.
-        let hit = dog.hitBox.contains(mouse) && !NSEvent.modifierFlags.contains(.command)
-        let ignore = !(hit || dog.state == .held)
+        let onToy = dog.carriedToyRect()?.insetBy(dx: -4, dy: -4).contains(mouse) ?? false
+        let hit = (dog.hitBox.contains(mouse) || onToy) && !NSEvent.modifierFlags.contains(.command)
+        let ignore = !(hit || dog.state == .held || view.tugDrag)
         if panel.ignoresMouseEvents != ignore { panel.ignoresMouseEvents = ignore }
 
         view.redrawIfNeeded()

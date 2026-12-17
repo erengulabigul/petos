@@ -1,13 +1,17 @@
 # petos — masaüstünde gezen köpek Karamel 🐶
 
-macOS için küçük bir masaüstü hayvanı. Karamel pencerelerin üstünde gezer, zıplar, tırmanır, top getirir, acıkınca mama kabına gider, gece yatağında uyur. Bütün çizimler (pixel art) ve sesler koddan üretilir; projede tek bir görsel ya da ses dosyası yok.
+macOS için küçük bir masaüstü hayvanı. Karamel pencerelerin üstünde gezer, zıplar, tırmanır, oyuncaklarıyla oynar, acıkınca mama kabına gider, gece yatağında uyur. Bütün çizimler (pixel art) ve sesler koddan üretilir; projede tek bir görsel ya da ses dosyası yok.
 
 ![Karamel](preview/karamel.gif)
 
 ## Özellikler
 
 - **Pencerelerle etkileşim:** Açık pencerelerin üst kenarları Karamel için platform olur. Üstünde durduğu pencere taşınırsa onunla gider.
-- **Oyun:** Top atınca kovalar, havada yakalar, getirip imlecin dibine bırakır. İmleci yanında hızlıca sallarsan kovalar.
+- **Pencere kenarı:** Pencerenin üstündeyken bazen kenarından sarkar. Üstünde durduğu pencere kapanınca ürküp zıplar.
+- **Oyuncaklar:** Top (kovalar, havada yakalar, getirir), kemik (kemirir, toprağa gömer, sonra hatırlayıp çıkarır), halat (ağzındayken fareyle tutup çekiştirirsin) ve peluş tilki (ağzında taşır, sarılıp yatar, gece yatağına götürür; o da çekiştirilebilir). İmleci yanında hızlıca sallarsan kovalar.
+- **Komutlar ve ödül:** Otur, Yat, Gel, Bekle. Bir numaradan hemen sonra ödül verirsen o numarayı öğrenir ve daha sık yapar.
+- **Durum:** Menüde tokluk, keyif, son mama zamanı ve en iyi öğrendiği numara görünür.
+- **Güncelleme:** Yeni sürüm çıkınca menüde görünür, tek tıkla kurulup yeniden açılır.
 - **Okşama:** İmleci yavaşça üstünde gezdirince kuyruk sallar, kalpler çıkar.
 - **Bakım:** Açlık ve keyif zamanla değişir ve kaydedilir. Uygulama kapalıyken de Karamel acıkır.
 - **Gün düzeni:** Gece yatağına gider, sabah gerinip esneyerek kalkar. Saatler ayarlardan değiştirilebilir.
@@ -62,7 +66,11 @@ Sürüm numarası `VERSION` dosyasından okunur. Derleme numarası commit sayıs
   # top at
   echo 'import Foundation; DistributedNotificationCenter.default().postNotificationName(.init("com.petos.debug.throwBall"), object: nil, deliverImmediately: true)' | swift -
   ```
-  Aynı şekilde `com.petos.debug.hungry` Karamel'i acıktırır, `com.petos.debug.settings` ayarları açar. Bu tetikleyiciler yayın (release) sürümünde yoktur.
+  Aynı şekilde `com.petos.debug.hungry` Karamel'i acıktırır, `com.petos.debug.settings` ayarları açar.
+  `com.petos.debug.throwToy` (object: `"ball"`, `"bone"`, `"rope"`, `"fox"`, `"treat"`) oyuncak atar,
+  `com.petos.debug.command` (object: `"0"` Otur, `"1"` Yat, `"2"` Gel, `"3"` Bekle) komut verir.
+  Bu tetikleyiciler yayın (release) sürümünde yoktur.
+- `PETOS_PREVIEW_DIR=/tmp/petos-onizleme swift test --filter PreviewTests` yeni çizimlerin bir önizleme tablosunu (`scenes.png`) üretir.
 
 ## Kod yapısı
 
@@ -73,12 +81,15 @@ Sürüm numarası `VERSION` dosyasından okunur. Derleme numarası commit sayıs
 | `Dog.swift` | Köpeğin durumu, ana döngüsü, platform takibi ve fiziği |
 | `DogBrain.swift` | Karar verme, hedefler, zıplama/tırmanma ile yol bulma |
 | `DogCare.swift` | Mama ve yatak |
-| `DogInteraction.swift` | Fare, top, okşama, numaralar, bildirim ve mola |
-| `Needs.swift` | Açlık/keyif (kalıcı), gün düzeni, Türkçe ekler |
+| `DogInteraction.swift` | Fare, komutlar, okşama, numaralar, bildirim ve mola |
+| `DogPlay.swift` | Oyuncaklar: getirme, kemirme ve gömme, sarılma, çekiştirme, ödülle öğrenme |
+| `Needs.swift` | Açlık/keyif ve öğrenilen numaralar (kalıcı), gün düzeni, Türkçe ekler |
 | `Prefs.swift`, `SettingsWindow.swift` | Ayarlar ve ayarlar penceresi (SwiftUI) |
 | `Sprites.swift` | İskelet (rig) tabanlı pixel-art köpek çizimi |
 | `Bark.swift` | Sentezlenen köpek sesleri (formant sentezi) |
-| `Ball.swift`, `Bed.swift`, `Bowl.swift` | Top, yatak, mama kabı |
+| `Toy.swift`, `ToyArt.swift` | Oyuncakların fiziği, pencereleri ve pixel-art çizimleri |
+| `Bed.swift`, `Bowl.swift` | Yatak, mama kabı |
+| `Updater.swift` | GitHub'daki son sürümü denetleme, indirip kurma |
 | `HotKey.swift`, `SystemWatch.swift` | Genel kısayollar; mikrofon kullanımı ve sürüm bilgisi |
 | `tools/IconGen.swift` | Uygulama ikonunu sprite'tan üretir |
 
@@ -86,4 +97,4 @@ Sürüm numarası `VERSION` dosyasından okunur. Derleme numarası commit sayıs
 
 ## Gizlilik
 
-petos yalnızca pencerelerin konum ve boyutlarını okur; içeriklerini okumaz, Ekran Kaydı izni istemez. Mikrofon için yalnızca "şu an bir uygulama mikrofonu kullanıyor mu?" bilgisini sorar; ses kaydetmez, izin istemez. Hiçbir veri bilgisayarın dışına gönderilmez.
+petos yalnızca pencerelerin konum ve boyutlarını okur; içeriklerini okumaz, Ekran Kaydı izni istemez. Mikrofon için yalnızca "şu an bir uygulama mikrofonu kullanıyor mu?" bilgisini sorar; ses kaydetmez, izin istemez. Tek ağ bağlantısı güncelleme denetimidir: günde iki kez GitHub'a son sürümün numarası sorulur (ayarlardan kapatılabilir). Bunun dışında hiçbir veri bilgisayarın dışına gönderilmez.

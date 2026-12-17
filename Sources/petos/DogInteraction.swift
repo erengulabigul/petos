@@ -1,67 +1,68 @@
 import AppKit
 
-/// Fare, top, okşama, tıklama, numaralar ve Mac olayları
+/// Fare, komutlar, okşama, tıklama, numaralar ve Mac olayları
 extension Dog {
 
-    // MARK: - Top
+    // MARK: - Komutlar
 
-    /// Top atıldı
-    func ballThrown() {
+    /// Menüden verilen komut
+    func command(_ c: Command) {
         lastAttention = clock
+        lastCommand = (c, clock)
         switch state {
+        case .held, .airborne, .climbing, .eating, .snacking:
+            say("Hav?", for: 1)
+            return
         case .inBed:
-            if bedMode != .sleep { say("Hav! Top!", for: 1.2); onBark?(.small) }
+            commandInBed(c)
             return
-        case .held, .eating:
-            return
-        case .sleeping:
-            if Bool.random() { return }   // bazen duymaz
+        case .tugging:
+            endTug(dogKeeps: true)
         default:
             break
         }
-        if goal == .ball || goal == .bringBall { return }
-        needs.cheer(0.05)
-        say(["Top!", "Hav hav!", "Benim!"].randomElement()!, for: 1.2)
-        onBark?(.double)
-        setGoal(.ball)
-    }
-
-    /// Top menüden kaldırıldı
-    func ballRemoved() {
-        if goal == .ball || goal == .bringBall { endGoal() }
-    }
-
-    private func startBringing() {
-        goal = .bringBall
-        goalRuns = true
-        goalTime = 0
-    }
-
-    func pickUpBall() {
-        guard let b = ball, b.exists, !b.carried, !b.held else { endGoal(); return }
-        b.carried = true
-        say(["Buldum!", "Hap!"].randomElement()!, for: 1)
-        startBringing()
-        state = .idle; timer = 0.25
-    }
-
-    /// Havadaki topu ağzıyla yakala
-    func catchFlyingBall() {
-        guard goal == .ball, let b = ball, b.exists, !b.carried, !b.held, !b.resting else { return }
-        guard [.walking, .idle, .airborne, .sitting].contains(state) else { return }
-        let m = mouth
-        if hypot(b.x - m.x, b.y - m.y) < 24 {
-            b.carried = true
-            say("Yakaladım!", for: 1.2)
-            startBringing()
-            if state != .airborne { state = .idle; timer = 0.3 }
+        goal = nil; plan = nil; running = false; leapTarget = nil
+        if c != .lie { cuddling = false }
+        switch c {
+        case .sit:
+            state = .sitting; timer = 8
+            say(["Oturdum!", "Tamam!", "Hav! Oturdum."].randomElement()!, for: 1.6)
+        case .lie:
+            lieDown(cuddle: carriedToy?.kind == .fox, for: 12)
+            say(["Yattım!", "Tamam, yatıyorum."].randomElement()!, for: 1.6)
+        case .come:
+            stayUntil = -1
+            say(["Geliyorum!", "Hav! Geliyorum!"].randomElement()!, for: 1.4)
+            state = .idle
+            setGoal(.come)
+        case .stay:
+            stayUntil = clock + 45
+            state = .sitting; timer = 4
+            say(["Bekliyorum!", "Buradayım, beklerim."].randomElement()!, for: 1.8)
         }
+        onBark?(.small)
     }
 
-    /// Ağzındaki topu düşür
-    func dropBall() {
-        guard let b = ball, b.carried else { return }
-        b.drop(at: mouth, vx: facing * 40)
+    private func commandInBed(_ c: Command) {
+        switch c {
+        case .sit:
+            bedMode = .sit; timer = 6
+            say("Oturdum!", for: 1.4)
+        case .lie:
+            bedMode = .lie; timer = 10
+            say("Yattım!", for: 1.4)
+        case .stay:
+            timer = max(timer, 30)
+            say("Zaten yatağımdayım", for: 1.6)
+        case .come:
+            leaveBed()
+            vx = facing * 140; vy = -480
+            state = .airborne
+            stayUntil = -1
+            say("Geliyorum!", for: 1.4)
+            setGoal(.come)
+        }
+        onBark?(.small)
     }
 
     // MARK: - İmleç
@@ -190,6 +191,7 @@ extension Dog {
         plan = nil
         running = false
         state = .trick
+        lastTrick = (t, clock)
     }
 
     func updateTrick(_ dt: Double) {
@@ -249,7 +251,7 @@ extension Dog {
         case .held, .eating:
             say(msg, for: 3)
         default:
-            if goal == .ball || goal == .bringBall { say(msg, for: 3); return }
+            if goal?.isPlay == true || state == .tugging { say(msg, for: 3); return }
             setGoal(.visit(msg))
         }
     }
@@ -299,7 +301,8 @@ extension Dog {
         lastAttention = clock
         leaveBed()
         stopEating()
-        dropBall()
+        if state == .tugging { endTug(dogKeeps: true) }
+        dropToy()
         goal = nil
         leapTarget = nil
         morningOut = false

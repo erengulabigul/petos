@@ -4,15 +4,54 @@ import AppKit
 //   Dog.swift             durum, ana döngü, platform takibi, fizik
 //   DogBrain.swift        karar verme, hedefler, yol bulma
 //   DogCare.swift         mama ve yatak
-//   DogInteraction.swift  fare, top, okşama, tıklama, Mac olayları
+//   DogInteraction.swift  fare, okşama, tıklama, numaralar, komutlar, Mac olayları
+//   DogPlay.swift         oyuncaklar: getirme, kemirme, gömme, çekiştirme, sarılma, ödül
 
-enum DogState { case idle, walking, sitting, sleeping, airborne, climbing, held, inBed, eating, petted, trick }
+enum DogState {
+    case idle, walking, sitting, sleeping, airborne, climbing, held, inBed, eating, petted, trick
+    /// yerde yatıyor (komut ya da oyuncağına sarılmış)
+    case lying
+    /// kemik kemiriyor
+    case chewing
+    /// toprak kazıyor (kemik gömüyor / çıkarıyor)
+    case digging
+    /// ödül mamasını yiyor
+    case snacking
+    /// oyuncağı fareyle çekiştiriyorlar
+    case tugging
+}
+
+/// Sahibinin komutları
+enum Command: CaseIterable {
+    case sit, lie, come, stay
+    var title: String {
+        switch self {
+        case .sit: return "Otur"
+        case .lie: return "Yat"
+        case .come: return "Gel"
+        case .stay: return "Bekle"
+        }
+    }
+}
 
 /// Yataktayken ne yapıyor
 enum BedMode { case sleep, lie, sit, happy }
 
 /// Kısa numaralar
-enum Trick { case scratch, stretch, yawn, alert, tailChase, roll }
+enum Trick: CaseIterable {
+    case scratch, stretch, yawn, alert, tailChase, roll
+    /// "… yapınca" cümleleri için
+    var title: String {
+        switch self {
+        case .scratch: return "kaşınma"
+        case .stretch: return "gerinme"
+        case .yawn: return "esneme"
+        case .alert: return "dikkat kesilme"
+        case .tailChase: return "kuyruk kovalama"
+        case .roll: return "yuvarlanma"
+        }
+    }
+}
 
 enum Plan {
     /// offset: hedef x'in pencerenin sol kenarına göre konumu (pencere hareket ederse hedef de kayar)
@@ -20,39 +59,51 @@ enum Plan {
     case climb(window: Int, side: CGFloat)
     /// havadaki bir noktaya (yatak, mama kabı) atla
     case leap(CGPoint)
+    /// pencerenin kenarından sarkıp biraz bekle, sonra geri tırman
+    case hang(window: Int, side: CGFloat)
 }
 
 /// Gitmek istediği yer
 enum Goal: Equatable {
-    case ball            // topu kovala
+    case fetch(ToyKind)  // oyuncağı / ödülü kap
     case bringBall       // topu sahibine getir
     case bowl            // mama kabına
     case bed             // kendi isteğiyle yatağına
     case chase           // imleci kovala
     case visit(String)   // imlecin yanına gel, bir şey söyle
+    case come            // "Gel" komutu
+    case digUp           // gömdüğü kemiği çıkarmaya
 
     var limit: Double {
         switch self {
-        case .ball: return 45
+        case .fetch: return 45
         case .bringBall: return 40
         case .bowl: return 70
         case .bed: return 40
         case .chase: return 14
-        case .visit: return 30
+        case .visit, .come: return 30
+        case .digUp: return 50
         }
     }
     /// Hedef hareket ediyor mu (sık sık yeniden planla)
     var dynamic: Bool {
         switch self {
-        case .ball, .bringBall, .chase, .visit: return true
+        case .fetch, .bringBall, .chase, .visit, .come: return true
         default: return false
         }
     }
     /// Koşarak mı gider. Ziyarette yarı yarıya: hedef konulurken bir kez seçilir (bkz. Dog.goalRuns).
     func chooseRuns() -> Bool {
         switch self {
-        case .ball, .bringBall, .chase: return true
+        case .fetch, .bringBall, .chase, .come: return true
         case .visit: return Bool.random()
+        default: return false
+        }
+    }
+    /// Oyuncak peşinde mi
+    var isPlay: Bool {
+        switch self {
+        case .fetch, .bringBall: return true
         default: return false
         }
     }
@@ -104,7 +155,14 @@ final class Dog {
     var bowlFood: (() -> Int)?
     var eatFood: (() -> Void)?
     var onEating: ((Bool) -> Void)?
-    weak var ball: Ball?
+    /// Bir şey söylemek istediğinde (ör. öğrendi): uygulama kaydeder
+    var onLearned: (() -> Void)?
+    /// Oyuncaklar (AppDelegate verir)
+    var toys: [Toy] = []
+    func toy(_ k: ToyKind) -> Toy? { toys.first { $0.kind == k } }
+    var ball: Toy? { toy(.ball) }
+    /// Ağzındaki (ya da sarıldığı) oyuncak
+    var carriedToy: Toy? { toys.first { $0.carried } }
     /// Fare imleci (CG)
     var cursor: () -> CGPoint = { .zero }
 
@@ -132,6 +190,35 @@ final class Dog {
     var finishEatingAt: Double?
     var hungryTalk: Double = 60
 
+    // oyun
+    /// Oyuncağı ne kadar daha taşıyacak (sonra bırakır)
+    var carryTime: Double = 0
+    /// Yatakta / yerde oyuncağına sarılmış
+    var cuddling = false
+    /// Kemik: kemirme süresi, gömdüğü kemiği çıkarma zamanı
+    var chewLeft: Double = 0
+    var digUpAt: Double = .infinity
+    /// Kazıyor: bitince ne olacak
+    var digPurpose: DigPurpose = .bury
+    /// Çekiştirme
+    var tugCursor: CGPoint = .zero
+    var tugTime: Double = 0
+    var tugDogWinsAt: Double = 6
+    var growlTimer: Double = 0
+    /// Kendi kendine sallıyor (kimse çekmiyor)
+    var tugSolo = false
+    /// Çekiştirmeyi kullanıcı kazandı: oyuncak fareye geçti
+    var tugUserWon = false
+    /// Son verilen komut ve zamanı
+    var lastCommand: (Command, Double)?
+    /// Pencere kenarından sarkıyor: bu zamana kadar tırmanmaz
+    var hangUntil: Double = -1
+    /// "Bekle" komutu: bu zamana kadar yerinden ayrılmaz
+    var stayUntil: Double = -1
+    /// Ödül: hangi numaraya verildi
+    var learning = Learning()
+    var lastTrick: (Trick, Double)?
+    var rewardFor: Trick?
     var needs = Needs()
     /// 0 tok … 1 çok aç
     var hunger: Double { get { needs.hunger } set { needs.hunger = newValue } }
@@ -177,19 +264,25 @@ final class Dog {
         return CGRect(x: c.x - w / 2, y: c.y - h / 2, width: w, height: h)
     }
 
-    /// Ağzın yeri (CG), top taşırken
+    /// Ağzın yeri (CG), oyuncak taşırken. Sprite'taki gerçek ağız noktasından hesaplanır.
     var mouth: CGPoint {
         if state == .climbing { return CGPoint(x: x + climbSide * 8, y: y - bodyW + 4) }
-        return CGPoint(x: x + facing * 35, y: y - 36)
+        let m = Sprites.mouthPoint(frame), s = Sprites.imageSize
+        let c = center
+        return CGPoint(x: c.x + facing * (m.x - s.width / 2), y: c.y + (m.y - s.height / 2))
     }
 
-    var carrying: Bool { ball?.carried ?? false }
+    /// Ağızda ne var (sprite için). Sarılırken ağız boş.
+    var carry: Carry {
+        guard let t = carriedToy, !cuddling else { return .none }
+        return t.kind == .ball ? .ball : .bite
+    }
 
     /// Akıcı animasyon gerekiyor mu (değilse uygulama döngüyü yavaşlatıp pil tasarrufu yapar)
     var isLively: Bool {
         if goal != nil || !hearts.isEmpty { return true }
         switch state {
-        case .walking, .airborne, .climbing, .held, .trick, .petted: return true
+        case .walking, .airborne, .climbing, .held, .trick, .petted, .tugging, .digging, .snacking: return true
         case .inBed: return bedMode == .happy
         default: return false
         }
@@ -220,7 +313,13 @@ final class Dog {
         case .sleeping: return .sleep(Int(anim / 1.4) % 2)
         case .airborne: return vy < 0 ? .jump : .fall
         case .held: return .held
-        case .eating: return .eat(Int(anim / 0.22) % 2)
+        case .eating, .snacking: return .eat(Int(anim / 0.22) % 2)
+        case .lying:
+            if cuddling && isNight { return .sleep(Int(anim / 1.4) % 2) }
+            return cuddling ? .lieHappy(Int(anim / 0.5) % 2) : .lie(Int(anim / 0.3) % 2)
+        case .chewing: return .chew(Int(anim / 0.28) % 2)
+        case .digging: return .dig(Int(anim / 0.16) % 2)
+        case .tugging: return .tug(Int(anim / 0.14) % 2)
         case .petted: return .happy(Int(anim / 0.11) % 4)
         case .inBed:
             switch bedMode {
@@ -253,7 +352,7 @@ final class Dog {
     func spawn(at px: CGFloat? = nil) {
         if state == .inBed { leaveBed() }
         stopEating()
-        dropBall()
+        dropToy()
         goal = nil
         let a = world.area(at: px ?? world.screen.midX)
         x = min(max(px ?? a.frame.midX, a.frame.minX + half), a.frame.maxX - half)
@@ -271,13 +370,14 @@ final class Dog {
         }
         needs.advance(dt)
         bowlCooldown -= dt
+        if carriedToy != nil, !cuddling, state != .tugging { carryTime -= dt }
         updateHearts(dt)
 
         if let g = goal {
             goalTime += dt
             if goalTime > g.limit { giveUp() }
         }
-        catchFlyingBall()
+        catchFlyingToy()
 
         let d = CGFloat(min(dt, 0.05))
         switch state {
@@ -296,6 +396,12 @@ final class Dog {
         case .trick:
             guard followPlatform() else { fall(); return }
             updateTrick(dt)
+        case .lying, .chewing, .digging, .snacking:
+            guard followPlatform() else { dropToy(); fall(); return }
+            updatePlay(dt)
+        case .tugging:
+            guard followPlatform() else { endTug(dogKeeps: true); fall(); return }
+            updateTug(dt)
         case .idle, .walking, .sitting, .sleeping:
             guard followPlatform() else { fall(); return }
             if state == .walking {
@@ -347,8 +453,11 @@ final class Dog {
             // Pencere gerçekten kapandıysa şaşırır. Başka masaüstüne geçildiyse, pencere küçültüldüyse
             // ya da uygulama gizlendiyse sessizce düşer.
             if !world.windowExists(pid) {
-                say("Hav?!", for: 1.4)
+                // ayağının altındaki pencere kapandı: ürküp zıplar
+                say(["Hav?!", "Hop!", "Nereye gitti?!"].randomElement()!, for: 1.4)
                 onBark?(.small)
+                vx = facing * 90
+                vy = -460
             }
             return false
         }
@@ -384,6 +493,7 @@ final class Dog {
     }
 
     func fall() {
+        hangUntil = -1
         state = .airborne
         platformID = nil
         rideFrame = nil
@@ -443,6 +553,11 @@ final class Dog {
         guard let f = world.window(climbWin) else { fall(); return }
         x = climbSide < 0 ? f.minX : f.maxX
         if y > f.maxY + 10 { fall(); return }   // pencere yukarı kaçtı
+        if clock < hangUntil {
+            y = min(y, f.minY + bodyW * 0.85)   // pencere hareket ederse kenarda kalır
+            y = max(y, f.minY + bodyW * 0.6)
+            return
+        }
         y -= climbSpeed * d
         advanceWalk(climbSpeed * d)
         if y - bodyW <= f.minY {

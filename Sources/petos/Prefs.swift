@@ -86,6 +86,8 @@ final class Prefs: ObservableObject {
     @Published var hideShortcut: Shortcut { didSet { d.set(hideShortcut.rawValue, forKey: "hideShortcut"); changed() } }
     @Published var hideInFullScreen: Bool { didSet { d.set(hideInFullScreen, forKey: "hideInFullScreen"); changed() } }
     @Published var hideFromCapture: Bool { didSet { d.set(hideFromCapture, forKey: "hideFromCapture"); changed() } }
+    /// Günde iki kez GitHub'da yeni sürüm var mı diye bakar
+    @Published var autoUpdate: Bool { didSet { d.set(autoUpdate, forKey: "autoUpdate"); changed() } }
 
     /// Kaydedilemeyen kısayollar (başka uygulama kullanıyor) — kaydedilmez
     @Published var shortcutProblem: String?
@@ -105,6 +107,7 @@ final class Prefs: ObservableObject {
         hideShortcut = Shortcut(rawValue: get("hideShortcut", "")) ?? .ctrlOptH
         hideInFullScreen = get("hideInFullScreen", true)
         hideFromCapture = get("hideFromCapture", false)
+        autoUpdate = get("autoUpdate", true)
     }
 
     /// Boş bırakılırsa varsayılan ad

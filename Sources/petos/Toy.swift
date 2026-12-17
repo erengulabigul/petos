@@ -46,60 +46,116 @@ func makeImage(_ px: [UInt32], w: Int, h: Int, scale: CGFloat) -> NSImage {
     return NSImage(cgImage: ctx.makeImage()!, size: NSSize(width: CGFloat(w) * scale, height: CGFloat(h) * scale))
 }
 
-/// Topun fiziği. Konum = topun merkezi (CG koordinatları).
-final class Ball {
+/// Oyuncak türleri
+enum ToyKind: String, CaseIterable {
+    case ball, bone, rope, fox, treat
+
+    var name: String {
+        switch self {
+        case .ball: return "Top"
+        case .bone: return "Kemik"
+        case .rope: return "Halat"
+        case .fox: return "Tilki"
+        case .treat: return "Ödül"
+        }
+    }
+    /// Menüden atılabilen oyuncaklar (ödül ayrı)
+    static let throwable: [ToyKind] = [.ball, .bone, .rope, .fox]
+    /// Ağızdan tutup çekiştirilebilir mi
+    var tuggable: Bool { self == .rope || self == .fox }
+    var rolls: Bool { self == .ball }
+    /// Zıplama: (en az bu hızla çarparsa sekmeye devam eder, sekme oranı)
+    var bounce: (min: CGFloat, factor: CGFloat) {
+        switch self {
+        case .ball: return (220, 0.55)
+        case .bone: return (420, 0.3)
+        case .treat: return (520, 0.2)
+        case .rope, .fox: return (480, 0.22)
+        }
+    }
+}
+
+/// Bir oyuncağın fiziği. Konum = oyuncağın merkezi (CG koordinatları).
+final class Toy {
+    let kind: ToyKind
     let world: World
     var x: CGFloat = 0, y: CGFloat = 0
     var vx: CGFloat = 0, vy: CGFloat = 0
     /// Ekranda mı (atılmadıysa yok)
     var exists = false
-    /// Karamel ağzında taşıyor
+    /// Karamel ağzında taşıyor (ya da sarılıp yatıyor)
     var carried = false
     /// Fareyle tutuluyor
     var held = false
+    /// Toprağa gömülü (kemik): yerinde bir tümsek görünür
+    var buried = false
+    /// Sağa mı bakıyor (çizim için)
+    var facing: CGFloat = 1
     /// Üzerinde durduğu platform
     private(set) var platformID: Int?
     private var rideFrame: CGRect?
     /// Yeni atıldı (Karamel kovalasın)
-    var onThrown: (() -> Void)?
+    var onThrown: ((Toy) -> Void)?
     var spin: CGFloat = 0
 
-    let r: CGFloat = BallArt.size / 2
+    let size: NSSize
+    var r: CGFloat { size.height / 2 }
+    var halfW: CGFloat { size.width / 2 }
     private let gravity: CGFloat = 1700
 
-    init(world: World) { self.world = world }
+    init(_ kind: ToyKind, world: World) {
+        self.kind = kind
+        self.world = world
+        size = ToyArt.image(kind).size
+    }
 
-    var resting: Bool { exists && !carried && !held && platformID != nil }
+    var resting: Bool { exists && !carried && !held && !buried && platformID != nil }
     /// Havada, yuvarlanıyor ya da fareyle tutuluyor
-    var isMoving: Bool { exists && !carried && (held || platformID == nil || vx != 0) }
+    var isMoving: Bool { exists && !carried && !buried && (held || platformID == nil || vx != 0) }
+    /// Görünür ve alınabilir
+    var available: Bool { exists && !carried && !held && !buried }
     /// Durduğu yüzeyin y'si (ayak hizası)
     var floorY: CGFloat { y + r }
+    var onWindow: Bool { exists && !carried && (platformID.map { !World.isGround($0) } ?? true) }
 
     func throwFrom(_ p: CGPoint, velocity v: CGVector) {
-        exists = true; carried = false; held = false
+        exists = true; carried = false; held = false; buried = false
         x = p.x; y = p.y
         vx = max(-1800, min(1800, v.dx)); vy = max(-1800, min(1800, v.dy))
+        if abs(vx) > 20 { facing = vx > 0 ? 1 : -1 }
         platformID = nil; rideFrame = nil
-        onThrown?()
+        onThrown?(self)
     }
 
     /// Ekrandan kaldır
     func remove() {
-        exists = false; carried = false; held = false
+        exists = false; carried = false; held = false; buried = false
         vx = 0; vy = 0
         platformID = nil; rideFrame = nil
     }
 
     /// Ağızdan yere bırak
     func drop(at p: CGPoint, vx: CGFloat) {
-        exists = true; carried = false; held = false
+        exists = true; carried = false; held = false; buried = false
         x = p.x; y = p.y
         self.vx = vx; vy = -120
+        if abs(vx) > 1 { facing = vx > 0 ? 1 : -1 }
         platformID = nil; rideFrame = nil
     }
 
+    /// Yere göm: px hizasında, zemini fy olan platformda
+    func bury(at px: CGFloat, floor fy: CGFloat, platform pid: Int) {
+        exists = true; carried = false; held = false; buried = true
+        x = px; y = fy - r
+        vx = 0; vy = 0
+        platformID = pid; rideFrame = nil
+    }
+
+    /// Yerden çıkar
+    func unbury() { buried = false }
+
     func update(_ dt: Double) {
-        guard exists, !carried, !held else { return }
+        guard exists, !carried, !held, !buried else { return }
         let d = CGFloat(min(dt, 0.05))
         if let pid = platformID {
             // yerde yuvarlanıyor / duruyor
@@ -112,9 +168,9 @@ final class Ball {
                 y = g.y - r
             }
             x += vx * d
-            vx *= pow(0.25, d)
+            vx *= pow(kind.rolls ? 0.25 : 0.01, d)
             if abs(vx) < 4 { vx = 0 }
-            spin = (spin + vx * d / r).truncatingRemainder(dividingBy: 2 * .pi)
+            if kind.rolls { spin = (spin + vx * d / r).truncatingRemainder(dividingBy: 2 * .pi) }
             bounceWalls()
             if world.segment(for: pid, at: x, tolerance: 0) == nil { fall() }
             return
@@ -123,7 +179,7 @@ final class Ball {
         vy = min(vy + gravity * d, 1800)
         x += vx * d
         y += vy * d
-        spin = (spin + vx * d / r).truncatingRemainder(dividingBy: 2 * .pi)
+        if kind.rolls { spin = (spin + vx * d / r).truncatingRemainder(dividingBy: 2 * .pi) }
         bounceWalls()
         let top = world.area(at: x, y: y).topY
         if y - r < top { y = top + r; vy = abs(vy) * 0.5 }
@@ -142,14 +198,15 @@ final class Ball {
 
     private func bounceWalls() {
         let b = world.bounds
-        if x < b.minX + r { x = b.minX + r; vx = abs(vx) * 0.6 }
-        if x > b.maxX - r { x = b.maxX - r; vx = -abs(vx) * 0.6 }
+        if x < b.minX + halfW { x = b.minX + halfW; vx = abs(vx) * 0.6 }
+        if x > b.maxX - halfW { x = b.maxX - halfW; vx = -abs(vx) * 0.6 }
     }
 
     private func bounce(on id: Int, y py: CGFloat) {
         y = py - r
-        if vy > 220 {
-            vy = -vy * 0.55
+        let b = kind.bounce
+        if vy > b.min {
+            vy = -vy * b.factor
             vx *= 0.85
         } else {
             vy = 0
@@ -164,53 +221,52 @@ final class Ball {
     }
 }
 
-/// Topun ekrandaki küçük penceresi: tutup fırlatılabilir, tıklanınca zıplar.
-final class BallController {
-    let ball: Ball
+/// Bir oyuncağın ekrandaki küçük penceresi: tutup fırlatılabilir, tıklanınca zıplar.
+final class ToyController {
+    let toy: Toy
     let panel: NSPanel
-    private let view: BallView
+    private let view: ToyView
     let pad: CGFloat = 6
     var primaryHeight: () -> CGFloat = { 0 }
+    /// Karamel gizlenince oyuncaklar da gizlenir
+    var suppressed = false
 
-    init(ball: Ball) {
-        self.ball = ball
-        let s = BallArt.size + pad * 2
-        panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: s, height: s),
+    init(toy: Toy) {
+        self.toy = toy
+        let w = max(toy.size.width, ToyArt.mound.size.width) + pad * 2
+        let h = max(toy.size.height, ToyArt.mound.size.height) + pad * 2
+        panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: w, height: h),
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 2)
         panel.hidesOnDeactivate = false
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
-        view = BallView(frame: NSRect(x: 0, y: 0, width: s, height: s))
+        view = ToyView(frame: NSRect(x: 0, y: 0, width: w, height: h))
         view.controller = self
         panel.contentView = view
     }
 
-    /// Karamel gizlenince top da gizlenir
-    var suppressed = false
-
     func sync() {
-        let show = ball.exists && !ball.carried && !suppressed
+        let show = toy.exists && !toy.carried && !suppressed
         if show != panel.isVisible { show ? panel.orderFrontRegardless() : panel.orderOut(nil) }
         guard show else { return }
-        let s = panel.frame.width
-        let origin = NSPoint(x: (ball.x - s / 2).rounded(), y: (primaryHeight() - ball.y - s / 2).rounded())
+        let s = panel.frame.size
+        // gömülüyken tümsek zemine oturur
+        let cy = toy.buried ? toy.floorY - ToyArt.mound.size.height / 2 : toy.y
+        let origin = NSPoint(x: (toy.x - s.width / 2).rounded(), y: (primaryHeight() - cy - s.height / 2).rounded())
         if origin != panel.frame.origin { panel.setFrameOrigin(origin) }
-        // yalnızca dönüş adımı değişince yeniden çiz
-        let q = BallView.quarter(ball.spin)
-        if q != view.drawnQuarter { view.needsDisplay = true }
+        if view.drawnState != view.state() { view.needsDisplay = true }
     }
 }
 
-final class BallView: NSView {
-    weak var controller: BallController?
+final class ToyView: NSView {
+    weak var controller: ToyController?
     private var down: NSPoint?
     private var dragging = false
     private var last: (p: NSPoint, t: TimeInterval)?
     private var vel = CGVector.zero
-    private(set) var drawnQuarter = -1
+    fileprivate var drawnState: [Int] = []
 
     /// dönüşü 90°'lik adımlarla göster (pikseller keskin kalsın)
     static func quarter(_ spin: CGFloat) -> Int {
@@ -218,18 +274,26 @@ final class BallView: NSView {
         return (Int((spin / (.pi / 2)).rounded()) % 4 + 4) % 4
     }
 
+    fileprivate func state() -> [Int] {
+        guard let t = controller?.toy else { return [] }
+        return [ToyView.quarter(t.spin), t.facing > 0 ? 1 : 0, t.buried ? 1 : 0]
+    }
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func draw(_ dirtyRect: NSRect) {
-        guard let ball = controller?.ball else { return }
+        guard let toy = controller?.toy else { return }
+        drawnState = state()
         NSGraphicsContext.current?.imageInterpolation = .none
-        let img = BallArt.image
-        let q = BallView.quarter(ball.spin)
-        drawnQuarter = q
+        let img = toy.buried ? ToyArt.mound : ToyArt.image(toy.kind)
         NSGraphicsContext.saveGraphicsState()
         let t = NSAffineTransform()
-        t.translateX(by: bounds.midX, yBy: bounds.midY)
-        t.rotate(byDegrees: CGFloat(-90 * q))
+        t.translateX(by: bounds.midX, yBy: toy.buried ? img.size.height / 2 + 2 : bounds.midY)
+        if toy.kind.rolls && !toy.buried {
+            t.rotate(byDegrees: CGFloat(-90 * ToyView.quarter(toy.spin)))
+        } else if toy.facing < 0 {
+            t.scaleX(by: -1, yBy: 1)
+        }
         t.concat()
         img.draw(in: NSRect(x: -img.size.width / 2, y: -img.size.height / 2, width: img.size.width, height: img.size.height))
         NSGraphicsContext.restoreGraphicsState()
@@ -243,9 +307,9 @@ final class BallView: NSView {
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let c = controller, let s = down else { return }
+        guard let c = controller, let s = down, !c.toy.buried else { return }
         let m = NSEvent.mouseLocation
-        if !dragging, hypot(m.x - s.x, m.y - s.y) > 3 { dragging = true; c.ball.held = true }
+        if !dragging, hypot(m.x - s.x, m.y - s.y) > 3 { dragging = true; c.toy.held = true }
         guard dragging else { return }
         if let l = last, event.timestamp > l.t {
             let dt = event.timestamp - l.t
@@ -253,19 +317,23 @@ final class BallView: NSView {
             vel = CGVector(dx: vel.dx * 0.5 + v.dx * 0.5, dy: vel.dy * 0.5 + v.dy * 0.5)
         }
         last = (m, event.timestamp)
-        c.ball.x = m.x
-        c.ball.y = c.primaryHeight() - m.y
+        c.toy.x = m.x
+        c.toy.y = c.primaryHeight() - m.y
         c.sync()
     }
 
     override func mouseUp(with event: NSEvent) {
         guard let c = controller else { return }
-        let b = c.ball
+        let t = c.toy
         if dragging {
-            b.throwFrom(CGPoint(x: b.x, y: b.y), velocity: vel)
+            t.throwFrom(CGPoint(x: t.x, y: t.y), velocity: vel)
+        } else if t.buried {
+            // tümseğe tıklama: kemiği çıkar, havaya fırlat
+            t.throwFrom(CGPoint(x: t.x, y: t.floorY - t.r - 4), velocity: CGVector(dx: .random(in: -120...120), dy: -520))
         } else {
-            // tıklama: topa vur, zıplasın
-            b.throwFrom(CGPoint(x: b.x, y: b.y - 2), velocity: CGVector(dx: .random(in: -420...420), dy: -720))
+            // tıklama: vur, zıplasın
+            let up: CGFloat = t.kind == .ball ? -720 : -480
+            t.throwFrom(CGPoint(x: t.x, y: t.y - 2), velocity: CGVector(dx: .random(in: -420...420), dy: up))
         }
         dragging = false
         down = nil

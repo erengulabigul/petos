@@ -19,6 +19,8 @@ struct Needs: Equatable {
     var hunger = 0.3
     /// 0 sıkılmış … 1 çok mutlu
     var mood = 0.6
+    /// En son ne zaman mama yedi
+    var lastMeal: Date?
 
     var isHungry: Bool { hunger > Needs.hungryAt }
 
@@ -37,20 +39,23 @@ struct Needs: Equatable {
 
     mutating func cheer(_ amount: Double) { mood = min(1, mood + amount) }
 
-    mutating func eatPortion() { hunger = max(0, hunger - Needs.portion) }
+    mutating func eatPortion() { hunger = max(0, hunger - Needs.portion); lastMeal = Date() }
 
     // MARK: Kayıt
 
-    private static let hungerKey = "needsHunger", moodKey = "needsMood", savedKey = "needsSavedAt"
+    private static let hungerKey = "needsHunger", moodKey = "needsMood", savedKey = "needsSavedAt",
+                       mealKey = "needsLastMeal"
 
     func save(to d: UserDefaults, now: Date = Date()) {
         d.set(hunger, forKey: Needs.hungerKey)
         d.set(mood, forKey: Needs.moodKey)
         d.set(now.timeIntervalSince1970, forKey: Needs.savedKey)
+        d.set(lastMeal?.timeIntervalSince1970, forKey: Needs.mealKey)
     }
 
     static func load(from d: UserDefaults, now: Date = Date()) -> Needs {
         var n = Needs()
+        n.lastMeal = (d.object(forKey: mealKey) as? Double).map { Date(timeIntervalSince1970: $0) }
         guard let h = d.object(forKey: hungerKey) as? Double,
               let m = d.object(forKey: moodKey) as? Double,
               let t = d.object(forKey: savedKey) as? Double else { return n }
@@ -58,6 +63,42 @@ struct Needs: Equatable {
         n.mood = min(1, max(0, m))
         n.catchUp(elapsed: now.timeIntervalSince1970 - t)
         return n
+    }
+}
+
+/// Ödülle öğrenme: bir numaradan hemen sonra ödül verilirse o numarayı daha sık yapar
+struct Learning: Equatable {
+    static let maxLevel = 5
+    /// Bu kadar saniye içinde verilen ödül, son yapılan numaraya sayılır
+    static let window = 10.0
+
+    private(set) var levels: [String: Int] = [:]
+
+    func level(_ t: Trick) -> Int { levels["\(t)"] ?? 0 }
+
+    /// Numaranın seçilme ağırlığı çarpanı
+    func weight(_ t: Trick) -> Double { 1 + 0.8 * Double(level(t)) }
+
+    /// Ödül verildi: seviye arttı mı
+    @discardableResult
+    mutating func reward(_ t: Trick) -> Bool {
+        let l = level(t)
+        guard l < Learning.maxLevel else { return false }
+        levels["\(t)"] = l + 1
+        return true
+    }
+
+    /// En çok öğrendiği numara
+    var favorite: (Trick, Int)? {
+        Trick.allCases.map { ($0, level($0)) }.filter { $0.1 > 0 }.max { $0.1 < $1.1 }
+    }
+
+    func save(to d: UserDefaults) { d.set(levels, forKey: "trickLevels") }
+
+    static func load(from d: UserDefaults) -> Learning {
+        var l = Learning()
+        l.levels = (d.dictionary(forKey: "trickLevels") as? [String: Int]) ?? [:]
+        return l
     }
 }
 

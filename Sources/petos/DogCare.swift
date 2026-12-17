@@ -12,7 +12,7 @@ extension Dog {
         bowlCooldown = 0
         if goal == .bowl, state == .sitting {
             timer = 0.1          // kabın yanında bekliyordu
-        } else if hunger > 0.35, goal == nil, [.idle, .walking, .sitting, .sleeping].contains(state) {
+        } else if hunger > 0.35, goal == nil, [.idle, .walking, .sitting, .sleeping, .trick, .lying].contains(state) {
             say(["Mama!", "Hav! Mama!"].randomElement()!, for: 1.2)
             onBark?(.single)
             setGoal(.bowl)
@@ -93,7 +93,13 @@ extension Dog {
     func enterBed(auto: Bool = false) {
         guard bedRect?() != nil else { return }
         stopEating()
-        dropBall()
+        if state == .tugging { endTug(dogKeeps: true) }
+        // tilkisiyle yatar, diğer oyuncakları bırakır
+        if let t = carriedToy, t.kind == .fox {
+            cuddling = true
+        } else {
+            dropToy()
+        }
         goal = nil
         leapTarget = nil
         state = .inBed
@@ -109,6 +115,10 @@ extension Dog {
 
     func leaveBed() {
         guard state == .inBed else { return }
+        if cuddling {
+            cuddling = false
+            carryTime = .random(in: 6...14)   // tilkisini biraz taşır, sonra bırakır
+        }
         state = .idle
         bedAuto = false
         onBedChange?(false)

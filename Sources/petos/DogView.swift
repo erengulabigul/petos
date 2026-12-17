@@ -3,7 +3,12 @@ import AppKit
 /// Görüntüyü belirleyen her şey: değişmediyse yeniden çizmeye gerek yok (pil tasarrufu)
 struct RenderKey: Equatable {
     var frame: Frame
-    var carry: Bool
+    var carry: Carry
+    /// ağızdaki / sarıldığı oyuncak ve yeri
+    var toy: ToyKind?
+    var toyRect: [Int]
+    /// çekiştirmede imlecin yeri (2 pt'lik adımlarla)
+    var tug: [Int]
     var facing: CGFloat
     var climbing: Bool
     var climbSide: CGFloat
@@ -32,7 +37,13 @@ final class DogView: NSView {
 
     func renderKey() -> RenderKey? {
         guard let dog else { return nil }
-        return RenderKey(frame: dog.frame, carry: dog.carrying, facing: dog.facing,
+        let tr = dog.carriedToyRect()
+        let tug = dog.state == .tugging && !dog.tugSolo ? [Int(dog.tugCursor.x / 2), Int(dog.tugCursor.y / 2)] : []
+        return RenderKey(frame: dog.frame, carry: dog.carry,
+                         toy: dog.carry == .ball ? nil : dog.carriedToy?.kind,
+                         toyRect: tr.map { [Int($0.minX * 2), Int($0.minY * 2)] } ?? [],
+                         tug: tug,
+                         facing: dog.facing,
                          climbing: dog.state == .climbing, climbSide: dog.climbSide,
                          rotation: dog.bodyRotation, speech: dog.speech,
                          clip: dog.speech == nil ? nil : screenClip,
@@ -58,8 +69,12 @@ final class DogView: NSView {
         guard let dog else { return }
         drawnKey = renderKey()
         NSGraphicsContext.current?.imageInterpolation = .none
-        let img = Sprites.image(dog.frame, carry: dog.carrying)
+        let img = Sprites.image(dog.frame, carry: dog.carry)
         let c = NSPoint(x: bounds.midX, y: bounds.midY)
+
+        // uyurken tilkisine başını yaslar: tilki arkada kalır
+        let toyBehind: Bool = { if case .sleep = dog.frame { return dog.cuddling }; return false }()
+        if toyBehind { drawToy(dog) }
 
         NSGraphicsContext.saveGraphicsState()
         let t = NSAffineTransform()
@@ -83,6 +98,8 @@ final class DogView: NSView {
                             width: img.size.width, height: img.size.height))
         NSGraphicsContext.restoreGraphicsState()
 
+        if !toyBehind { drawToy(dog) }
+        if dog.state == .digging { drawDirt(dog, center: c) }
         for (img, r) in overlay?() ?? [] { img.draw(in: r) }
 
         // okşanınca kalpler
@@ -99,6 +116,103 @@ final class DogView: NSView {
             drawText("z", at: NSPoint(x: c.x + 14 + phase * 6, y: top - 6 + phase * 10), size: 11)
             drawText("Z", at: NSPoint(x: c.x + 26 + phase * 8, y: top + 6 + phase * 12), size: 15)
         }
+    }
+
+    /// CG ekran noktasının bu görünümdeki yeri
+    func local(_ p: CGPoint) -> NSPoint {
+        guard let dog else { return p }
+        let c = dog.center
+        return NSPoint(x: bounds.midX + p.x - c.x, y: bounds.midY - (p.y - c.y))
+    }
+
+    /// Ağızdaki ya da sarıldığı oyuncak; çekiştirirken ağızdan imlece uzanır
+    private func drawToy(_ dog: Dog) {
+        guard let t = dog.carriedToy, t.kind != .ball else { return }
+        if dog.state == .tugging && !dog.tugSolo {
+            drawTug(t.kind, from: local(dog.mouth), to: local(dog.tugCursor))
+            return
+        }
+        guard let r = dog.carriedToyRect() else { return }
+        let img = ToyArt.image(t.kind)
+        let o = local(CGPoint(x: r.minX, y: r.maxY))
+        var shake: CGFloat = 0
+        if dog.state == .tugging { shake = Int(dog.anim / 0.14) % 2 == 0 ? 2 : -2 }   // kendi kendine sallıyor
+        NSGraphicsContext.saveGraphicsState()
+        let tr = NSAffineTransform()
+        tr.translateX(by: (o.x + r.width / 2).rounded(), yBy: (o.y + r.height / 2).rounded() + shake)
+        if dog.facing < 0 { tr.scaleX(by: -1, yBy: 1) }
+        tr.concat()
+        img.draw(in: NSRect(x: -r.width / 2, y: -r.height / 2, width: r.width, height: r.height))
+        NSGraphicsContext.restoreGraphicsState()
+    }
+
+    /// Kazarken ön patilerin arasından geriye toprak sıçrar
+    private func drawDirt(_ dog: Dog, center c: NSPoint) {
+        let ground = c.y - dog.bodyH / 2
+        let colors = [NSColor(srgbRed: 0.48, green: 0.29, blue: 0.16, alpha: 1), NSColor(srgbRed: 0.6, green: 0.38, blue: 0.22, alpha: 1)]
+        for i in 0..<4 {
+            let ph = (dog.anim / 0.5 + Double(i) * 0.25).truncatingRemainder(dividingBy: 1)
+            let fx = CGFloat(22 - ph * 80 - Double(i) * 2)       // ön patilerden karnın altından geriye
+            let fy = CGFloat(2 + 10 * ph * (1 - ph) * 4 * (0.6 + Double(i % 2) * 0.4))
+            let x = (c.x + dog.facing * fx) / 2, y = (ground + fy) / 2
+            colors[i % 2].setFill()
+            NSRect(x: x.rounded() * 2, y: y.rounded() * 2, width: 4, height: 4).fill()
+        }
+    }
+
+    /// Çekiştirme: ağızdan imlece gergin bir halat ya da uzayan bir tilki
+    private func drawTug(_ kind: ToyKind, from a: NSPoint, to b0: NSPoint) {
+        var dx = b0.x - a.x, dy = b0.y - a.y
+        var len = hypot(dx, dy)
+        let maxLen = Dog.tugReach + 24
+        if len > maxLen { dx *= maxLen / len; dy *= maxLen / len; len = maxLen }
+        let b = NSPoint(x: a.x + dx, y: a.y + dy)
+        if kind == .rope {
+            // 2 pt'lik pikseller: önce koyu kenar, sonra renkli örgü
+            let n = max(1, Int(len / 2))
+            func pts() -> [NSPoint] {
+                (0...n).map { i in
+                    let f = CGFloat(i) / CGFloat(n)
+                    return NSPoint(x: ((a.x + dx * f) / 2).rounded() * 2, y: ((a.y + dy * f) / 2).rounded() * 2)
+                }
+            }
+            let p = pts()
+            NSColor(srgbRed: 0.24, green: 0.13, blue: 0.06, alpha: 1).setFill()
+            for q in p { NSRect(x: q.x - 3, y: q.y - 3, width: 6, height: 6).fill() }
+            for (i, q) in p.enumerated() {
+                let c = ToyArt.ropeColors[(i / 2) % 3]
+                NSColor(srgbRed: CGFloat((c >> 16) & 0xFF) / 255, green: CGFloat((c >> 8) & 0xFF) / 255,
+                        blue: CGFloat(c & 0xFF) / 255, alpha: 1).setFill()
+                NSRect(x: q.x - 2, y: q.y - 2, width: 4, height: 4).fill()
+            }
+            // imlecin tuttuğu uçtaki düğüm
+            drawKnot(at: b)
+            return
+        }
+        // tilki: ortada, ağızla imleç arasında gerilir (en çok %40 uzar)
+        let img = ToyArt.image(kind)
+        let stretch = min(1.4, max(1, len / (img.size.width * 0.8)))
+        var ang = atan2(dy, dx)
+        let flip = dx < 0
+        if flip { ang -= .pi }
+        ang = (ang / (.pi / 12)).rounded() * (.pi / 12)   // 15°'lik adımlar: pikseller keskin kalsın
+        NSGraphicsContext.saveGraphicsState()
+        let tr = NSAffineTransform()
+        tr.translateX(by: ((a.x + b.x) / 2).rounded(), yBy: ((a.y + b.y) / 2).rounded())
+        tr.rotate(byRadians: ang)
+        // tilkinin başı imlece doğru (kuyruğundan çekiştiriyor)
+        tr.scaleX(by: (flip ? -1 : 1) * stretch, yBy: 1 / stretch.squareRoot())
+        tr.concat()
+        img.draw(in: NSRect(x: -img.size.width / 2, y: -img.size.height / 2, width: img.size.width, height: img.size.height))
+        NSGraphicsContext.restoreGraphicsState()
+    }
+
+    private func drawKnot(at p: NSPoint) {
+        let x = (p.x / 2).rounded() * 2, y = (p.y / 2).rounded() * 2
+        NSColor(srgbRed: 0.24, green: 0.13, blue: 0.06, alpha: 1).setFill()
+        NSBezierPath(ovalIn: NSRect(x: x - 6, y: y - 6, width: 12, height: 12)).fill()
+        NSColor(srgbRed: 0.9, green: 0.88, blue: 0.81, alpha: 1).setFill()
+        NSBezierPath(ovalIn: NSRect(x: x - 4, y: y - 4, width: 8, height: 8)).fill()
     }
 
     /// Konuşma balonu: normalde başın üstünde. Üstte yer yoksa (menü çubuğunun hemen altı) yana geçer.
@@ -177,24 +291,37 @@ final class DogView: NSView {
         str.draw(at: NSPoint(x: p.x - sz.width / 2, y: p.y))
     }
 
-    // MARK: - Fare: tıkla = havla, sürükle = kucakla ve fırlat
+    // MARK: - Fare: tıkla = havla, sürükle = kucakla ve fırlat, oyuncağından tut = çekiştir
+
+    /// Ağzındaki oyuncaktan tutulup sürükleniyor
+    private(set) var tugDrag = false
+    private var downOnToy = false
 
     override func mouseDown(with event: NSEvent) {
         downPoint = NSEvent.mouseLocation
         dragging = false
+        tugDrag = false
         dragVel = .zero
         lastDrag = nil
+        downOnToy = false
+        if let dog, let r = dog.carriedToyRect(), dog.carriedToy?.kind.tuggable == true {
+            downOnToy = r.insetBy(dx: -4, dy: -4).contains(toCG(NSEvent.mouseLocation))
+        }
     }
 
     override func mouseDragged(with event: NSEvent) {
         guard let dog, let start = downPoint else { return }
         let m = NSEvent.mouseLocation
-        if !dragging, hypot(m.x - start.x, m.y - start.y) > 4 {
-            dragging = true
-            dog.grab()
-        }
-        guard dragging else { return }
         let p = toCG(m)
+        if !dragging && !tugDrag, hypot(m.x - start.x, m.y - start.y) > 4 {
+            if downOnToy, dog.startTug(cursor: p) {
+                tugDrag = true
+            } else {
+                dragging = true
+                dog.grab()
+            }
+        }
+        guard dragging || tugDrag else { return }
         let now = event.timestamp
         if let last = lastDrag, now > last.t {
             let dt = now - last.t
@@ -202,13 +329,33 @@ final class DogView: NSView {
             dragVel = CGVector(dx: dragVel.dx * 0.5 + v.dx * 0.5, dy: dragVel.dy * 0.5 + v.dy * 0.5)
         }
         lastDrag = (p, now)
-        dog.hold(at: p)
+        if tugDrag {
+            dog.tugMove(to: p)
+            // kullanıcı kazandıysa oyuncak artık imleçte
+            if dog.tugUserWon, let t = dog.toys.first(where: { $0.held }) {
+                t.x = p.x; t.y = p.y
+            }
+        } else {
+            dog.hold(at: p)
+        }
     }
 
     override func mouseUp(with event: NSEvent) {
         guard let dog else { return }
-        if dragging { dog.release(velocity: dragVel) } else { dog.poke() }
+        if tugDrag {
+            if dog.tugUserWon, let t = dog.toys.first(where: { $0.held }) {
+                dog.tugUserWon = false
+                t.throwFrom(CGPoint(x: t.x, y: t.y), velocity: dragVel)
+            } else {
+                dog.endTug(dogKeeps: true)
+            }
+        } else if dragging {
+            dog.release(velocity: dragVel)
+        } else {
+            dog.poke()
+        }
         dragging = false
+        tugDrag = false
         downPoint = nil
     }
 }

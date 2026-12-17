@@ -9,6 +9,16 @@ extension Dog {
         if goal != nil { pursue(); return }
         guard let seg = currentSegment() else { fall(); return }
 
+        // "Bekle" komutu: yerinden ayrılmaz
+        if clock < stayUntil {
+            state = Bool.random() ? .sitting : .idle
+            timer = .random(in: 2...4)
+            return
+        }
+
+        // ağzında oyuncak varsa onunla ne yapacağına karar ver
+        if carriedToy != nil, decideWithToy() { return }
+
         // ihtiyaçlar
         if needs.isHungry, bowlCooldown <= 0, bowlRect?() != nil {
             say(["Acıktım!", "Mama vakti!", "Karnım guruldadı..."].randomElement()!)
@@ -17,8 +27,20 @@ extension Dog {
             return
         }
         if isNight, bedRect?() != nil, Double.random(in: 0..<1) < 0.9 {
+            // yatmadan önce tilkisini almaya gider
+            if let fox = toy(.fox), fox.available, carriedToy == nil, Double.random(in: 0..<1) < 0.8 {
+                say(["Tilkim nerede?", "Tilkimi alayım..."].randomElement()!)
+                setGoal(.fetch(.fox))
+                return
+            }
             say(["Uykum geldi...", "Yatma vakti", "Hıııh... uykum var"].randomElement()!)
             setGoal(.bed)
+            return
+        }
+        // gömdüğü kemiği hatırladı
+        if clock > digUpAt, let bone = toy(.bone), bone.buried, Double.random(in: 0..<1) < 0.5 {
+            say(["Kemiğim!", "Bir şey gömmüştüm..."].randomElement()!)
+            setGoal(.digUp)
             return
         }
         let bored = clock - lastAttention > 600 && mood < 0.35
@@ -28,11 +50,18 @@ extension Dog {
         }
 
         // numaralar
+        // numaralar (ödülle öğrendiklerini daha sık yapar)
         let r0 = Double.random(in: 0..<1)
-        if r0 < 0.07 + mood * 0.08 {
+        let learned = Trick.allCases.reduce(0) { $0 + learning.level($1) }
+        if carriedToy == nil, r0 < 0.07 + mood * 0.08 + Double(learned) * 0.01 {
             let tricks: [(Trick, Double)] = [(.scratch, 3), (.stretch, 2), (.yawn, isEvening || isNight ? 3 : 1.5),
                                              (.tailChase, bored ? 3 : 1 + mood * 2), (.roll, 0.5 + mood * 2)]
-            startTrick(weighted(tricks))
+            startTrick(weighted(tricks.map { ($0.0, $0.1 * learning.weight($0.0)) }))
+            return
+        }
+
+        // pencerenin üstündeyken bazen kenarından sarkar
+        if let pid = platformID, !World.isGround(pid), Double.random(in: 0..<1) < 0.08, tryHang(window: pid, seg: seg) {
             return
         }
 
@@ -72,6 +101,22 @@ extension Dog {
         let a = seg.x0 + half, b = seg.x1 - half
         return a < b ? .random(in: a...b) : (seg.x0 + seg.x1) / 2
     }
+
+    /// Pencerenin gerçek kenarına (başka pencere örtmüyorsa) yürüyüp oradan sarkmayı planla
+    private func tryHang(window id: Int, seg: Platform) -> Bool {
+        guard let f = world.window(id), f.height > bodyW * 1.5 else { return false }
+        let b = world.bounds
+        var sides: [CGFloat] = []
+        if abs(seg.x0 - f.minX) < 2, f.minX > b.minX + bodyH { sides.append(-1) }
+        if abs(seg.x1 - f.maxX) < 2, f.maxX < b.maxX - bodyH { sides.append(1) }
+        guard let side = sides.min(by: { abs(edgeX(f, $0) - x) < abs(edgeX(f, $1) - x) }) else { return false }
+        plan = .hang(window: id, side: side)
+        let lx = side < 0 ? seg.x0 + half : seg.x1 - half
+        if abs(lx - x) < 2 { arrived() } else { walk(to: lx, run: false) }
+        return true
+    }
+
+    private func edgeX(_ f: CGRect, _ side: CGFloat) -> CGFloat { side < 0 ? f.minX : f.maxX }
 
     func walk(to target: CGFloat, run: Bool? = nil) {
         walkTarget = target
@@ -177,6 +222,18 @@ extension Dog {
             let target = goal.flatMap { goalPoint($0) } ?? t
             launch(to: target)
             leapTarget = target
+        case let .hang(id, side):
+            guard let f = world.window(id) else { state = .idle; timer = 0.5; return }
+            climbWin = id
+            climbSide = side
+            facing = -side
+            x = side < 0 ? f.minX : f.maxX
+            y = f.minY + bodyW * 0.8
+            state = .climbing
+            platformID = nil
+            rideFrame = nil
+            hangUntil = clock + .random(in: 3...6)
+            say(["Sarkıyorum!", "Buradan manzara güzel!", "Bak, düşmüyorum!"].randomElement()!, for: 2)
         }
     }
 
@@ -184,13 +241,14 @@ extension Dog {
 
     func setGoal(_ g: Goal) {
         goal = g
-        goalRuns = g.chooseRuns()
+        goalRuns = g.chooseRuns() || (g == .bowl && hunger > 0.7)   // çok acıkınca mamaya koşar
         goalTime = 0
         replan = 0
         leapTarget = nil
         if case .bowl = g, let r = bowlRect?() { goalSide = x < r.midX ? -1 : 1 }
         switch state {
-        case .idle, .sitting, .sleeping, .petted, .trick, .walking:
+        case .idle, .sitting, .sleeping, .petted, .trick, .walking, .lying:
+            cuddling = false
             plan = nil
             state = .idle
             pursue()
@@ -202,10 +260,13 @@ extension Dog {
     /// Hedefin ayak hizasındaki noktası (CG)
     func goalPoint(_ g: Goal) -> CGPoint? {
         switch g {
-        case .ball:
-            guard let b = ball, b.exists, !b.carried else { return nil }
+        case let .fetch(k):
+            guard let b = toy(k), b.exists, !b.carried, !b.buried else { return nil }
             return CGPoint(x: b.x, y: b.floorY)
-        case .bringBall, .chase, .visit:
+        case .digUp:
+            guard let b = toy(.bone), b.buried else { return nil }
+            return CGPoint(x: b.x, y: b.floorY)
+        case .bringBall, .chase, .visit, .come:
             let c = cursor()
             let p = world.platformBelow(c)
             return CGPoint(x: c.x, y: p?.y ?? world.area(at: c.x).groundY)
@@ -225,7 +286,10 @@ extension Dog {
         guard let seg = currentSegment() else { fall(); return }
         let run = goalRuns
         let tp = world.platform(at: t)
-        let ballFlying = g == .ball && !(ball?.resting ?? false)
+        let ballFlying: Bool = {
+            if case let .fetch(k) = g { return !(toy(k)?.resting ?? false) }
+            return false
+        }()
         let lo = seg.x0 + 10, hi = seg.x1 - 10
 
         // 1) aynı yüzeydeyiz (ya da top hâlâ havada): oraya yürü
@@ -233,7 +297,8 @@ extension Dog {
             let dir: CGFloat = t.x >= x ? 1 : -1
             let stand: CGFloat
             switch g {
-            case .ball: stand = t.x - dir * 31
+            case .fetch: stand = t.x - dir * 31
+            case .digUp: stand = t.x - dir * 34
             case .bowl: stand = t.x
             default: stand = t.x - dir * 50
             }
@@ -298,9 +363,21 @@ extension Dog {
 
     private func reached(_ g: Goal, at t: CGPoint) {
         switch g {
-        case .ball:
+        case let .fetch(k):
             facing = t.x >= x ? 1 : -1
-            pickUpBall()
+            if let toy = toy(k) { pickUp(toy) } else { endGoal() }
+        case .digUp:
+            facing = t.x >= x ? 1 : -1
+            goal = nil
+            startDigging(.unbury)
+        case .come:
+            facing = cursor().x >= x ? 1 : -1
+            goal = nil
+            needs.cheer(0.05)
+            lastAttention = clock
+            say(["Geldim!", "Buradayım!", "Hav! Geldim!"].randomElement()!, for: 1.8)
+            onBark?(.small)
+            state = .sitting; timer = 4
         case .bringBall:
             facing = cursor().x >= x ? 1 : -1
             if let b = ball, b.carried {
@@ -356,9 +433,13 @@ extension Dog {
     func giveUp() {
         guard let g = goal else { return }
         switch g {
-        case .ball, .bringBall:
-            dropBall()
+        case .fetch, .bringBall:
+            dropToy()
             say("Ulaşamıyorum...", for: 2); onBark?(.whine)
+        case .digUp:
+            digUpAt = clock + .random(in: 600...1200)
+        case .come:
+            say("Gelemiyorum...", for: 2); onBark?(.whine)
         case .bowl:
             bowlCooldown = 120
             say("Mamaya ulaşamıyorum...", for: 2); onBark?(.whine)

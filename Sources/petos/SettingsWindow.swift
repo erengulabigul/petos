@@ -74,7 +74,10 @@ struct SettingsView: View {
                 Text("⌘ tuşunu basılı tutarken \(Turkish.genitive(prefs.dogName)) altındaki pencereye tıklayabilirsin.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
-            Section {
+            Section("Güncelleme") {
+                Toggle("Yeni sürümleri denetle", isOn: $prefs.autoUpdate)
+                Text("Açıkken günde iki kez GitHub'a yeni sürüm olup olmadığı sorulur. Başka bir bilgi gönderilmez.")
+                    .font(.footnote).foregroundStyle(.secondary)
                 Text("petos \(SystemWatch.version)").font(.footnote).foregroundStyle(.secondary)
             }
         }
