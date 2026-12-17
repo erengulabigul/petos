@@ -96,11 +96,18 @@ final class BowlController {
     var eating = false { didSet { view.needsDisplay = true } }
     var onFill: (() -> Void)?
 
+    /// Kullanıcı menüden gösterdi mi
     var visible: Bool {
         didSet {
             UserDefaults.standard.set(visible, forKey: "bowlVisible")
-            visible ? panel.orderFrontRegardless() : panel.orderOut(nil)
+            updateShown()
         }
+    }
+    /// Karamel gizliyken geçici olarak saklanır
+    var suppressed = false { didSet { updateShown() } }
+
+    private func updateShown() {
+        visible && !suppressed ? panel.orderFrontRegardless() : panel.orderOut(nil)
     }
 
     func rectCG(primaryHeight: CGFloat) -> CGRect {
@@ -188,7 +195,12 @@ final class BowlView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
-        if moved { controller?.savePosition() } else { controller?.fill() }   // tıklama = mamayı doldur
+        if moved {
+            if let win = window { fitOnScreen(win) }   // ekran dışına bırakılmasın
+            controller?.savePosition()
+        } else {
+            controller?.fill()   // tıklama = mamayı doldur
+        }
         dragStart = nil
     }
 }

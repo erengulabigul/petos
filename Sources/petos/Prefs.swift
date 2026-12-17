@@ -1,0 +1,119 @@
+import AppKit
+import Carbon
+
+/// Genel kısayol seçenekleri
+enum Shortcut: String, CaseIterable, Identifiable {
+    case off
+    case ctrlOptT, ctrlOptB, cmdOptT, ctrlShiftT
+    case ctrlOptH, ctrlOptK, ctrlShiftH
+
+    var id: String { rawValue }
+
+    static let throwOptions: [Shortcut] = [.ctrlOptT, .ctrlOptB, .cmdOptT, .ctrlShiftT, .off]
+    static let hideOptions: [Shortcut] = [.ctrlOptH, .ctrlOptK, .ctrlShiftH, .off]
+
+    var label: String {
+        switch self {
+        case .off: return "Kapalı"
+        case .ctrlOptT: return "⌃⌥T"
+        case .ctrlOptB: return "⌃⌥B"
+        case .cmdOptT: return "⌥⌘T"
+        case .ctrlShiftT: return "⌃⇧T"
+        case .ctrlOptH: return "⌃⌥H"
+        case .ctrlOptK: return "⌃⌥K"
+        case .ctrlShiftH: return "⌃⇧H"
+        }
+    }
+
+    /// Carbon tuş kodu
+    var keyCode: UInt32? {
+        switch self {
+        case .off: return nil
+        case .ctrlOptT, .cmdOptT, .ctrlShiftT: return UInt32(kVK_ANSI_T)
+        case .ctrlOptB: return UInt32(kVK_ANSI_B)
+        case .ctrlOptH, .ctrlShiftH: return UInt32(kVK_ANSI_H)
+        case .ctrlOptK: return UInt32(kVK_ANSI_K)
+        }
+    }
+
+    /// Carbon değiştirici tuşlar
+    var carbonModifiers: UInt32 {
+        switch self {
+        case .off: return 0
+        case .ctrlOptT, .ctrlOptB, .ctrlOptH, .ctrlOptK: return UInt32(controlKey | optionKey)
+        case .cmdOptT: return UInt32(cmdKey | optionKey)
+        case .ctrlShiftT, .ctrlShiftH: return UInt32(controlKey | shiftKey)
+        }
+    }
+
+    /// Menüde göstermek için
+    var keyEquivalent: String {
+        switch self {
+        case .off: return ""
+        case .ctrlOptT, .cmdOptT, .ctrlShiftT: return "t"
+        case .ctrlOptB: return "b"
+        case .ctrlOptH, .ctrlShiftH: return "h"
+        case .ctrlOptK: return "k"
+        }
+    }
+
+    var menuModifiers: NSEvent.ModifierFlags {
+        switch self {
+        case .off: return []
+        case .ctrlOptT, .ctrlOptB, .ctrlOptH, .ctrlOptK: return [.control, .option]
+        case .cmdOptT: return [.command, .option]
+        case .ctrlShiftT, .ctrlShiftH: return [.control, .shift]
+        }
+    }
+}
+
+/// Kullanıcı ayarları (UserDefaults'ta saklanır). Değişince onChange çağrılır.
+final class Prefs: ObservableObject {
+    static let defaultName = "Karamel"
+
+    private let d: UserDefaults
+    var onChange: (() -> Void)?
+
+    @Published var name: String { didSet { d.set(name, forKey: "dogName"); changed() } }
+    @Published var soundEnabled: Bool { didSet { d.set(soundEnabled, forKey: "soundEnabled"); changed() } }
+    @Published var volume: Double { didSet { d.set(volume, forKey: "soundVolume"); changed() } }
+    @Published var muteDuringCalls: Bool { didSet { d.set(muteDuringCalls, forKey: "muteDuringCalls"); changed() } }
+    @Published var breakReminders: Bool { didSet { d.set(breakReminders, forKey: "breakReminders"); changed() } }
+    @Published var breakMinutes: Int { didSet { d.set(breakMinutes, forKey: "breakMinutes"); changed() } }
+    @Published var bedtime: Int { didSet { d.set(bedtime, forKey: "bedtimeHour"); changed() } }
+    @Published var wake: Int { didSet { d.set(wake, forKey: "wakeHour"); changed() } }
+    @Published var throwShortcut: Shortcut { didSet { d.set(throwShortcut.rawValue, forKey: "throwShortcut"); changed() } }
+    @Published var hideShortcut: Shortcut { didSet { d.set(hideShortcut.rawValue, forKey: "hideShortcut"); changed() } }
+    @Published var hideInFullScreen: Bool { didSet { d.set(hideInFullScreen, forKey: "hideInFullScreen"); changed() } }
+    @Published var hideFromCapture: Bool { didSet { d.set(hideFromCapture, forKey: "hideFromCapture"); changed() } }
+
+    /// Kaydedilemeyen kısayollar (başka uygulama kullanıyor) — kaydedilmez
+    @Published var shortcutProblem: String?
+
+    init(defaults: UserDefaults = .standard) {
+        d = defaults
+        func get<T>(_ key: String, _ fallback: T) -> T { defaults.object(forKey: key) as? T ?? fallback }
+        name = get("dogName", Prefs.defaultName)
+        soundEnabled = get("soundEnabled", true)
+        volume = get("soundVolume", 0.6)
+        muteDuringCalls = get("muteDuringCalls", true)
+        breakReminders = get("breakReminders", true)
+        breakMinutes = get("breakMinutes", 50)
+        bedtime = get("bedtimeHour", 23)
+        wake = get("wakeHour", 7)
+        throwShortcut = Shortcut(rawValue: get("throwShortcut", "")) ?? .ctrlOptT
+        hideShortcut = Shortcut(rawValue: get("hideShortcut", "")) ?? .ctrlOptH
+        hideInFullScreen = get("hideInFullScreen", true)
+        hideFromCapture = get("hideFromCapture", false)
+    }
+
+    /// Boş bırakılırsa varsayılan ad
+    var dogName: String {
+        let t = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty ? Prefs.defaultName : String(t.prefix(16))
+    }
+
+    var dayClock: DayClock { DayClock(bedtime: bedtime, wake: wake) }
+
+    private func changed() { onChange?() }
+}

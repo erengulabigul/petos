@@ -3,6 +3,7 @@ petos — masaüstünde gezen köpek Karamel 🐶
 KURULUM (eski sürüm varsa: önce 🐶 menüsünden Çıkış yap, sonra yenisini üstüne kopyala)
 1) petos uygulamasını yandaki "Applications" (Uygulamalar) klasörüne sürükle.
 2) Uygulamalar klasöründen petos'u aç.
+3) İlk açılışta "Mac açılınca da gelsin mi?" diye sorar. İstersen sonra 🐶 menüsünden değiştirebilirsin.
 
 "Açılamıyor / geliştirici doğrulanamadı" uyarısı çıkarsa (bir kere yapılır):
   • Uyarıda "Bitti" de.
@@ -19,20 +20,34 @@ KULLANIM
 • Karamel pencerelerin üstünde gezer, zıplar, tırmanır, koşar.
 • Tıkla: havlar, adını söyler, bir şeyler ister.
 • Tutup sürükle: kucağına alırsın, bırakınca düşer (fırlatabilirsin de).
+• Karamel bir pencerenin başlık çubuğunu kapatıyorsa ⌘ (Command) tuşunu basılı tutup altına tıklayabilirsin.
 • Yatak: Karamel'i tutup yatağına bırakırsan orada kalır (uyur, yatar, oturur).
   Yataktan dışarı bırakırsan yine gezmeye başlar. Yatağı sürükleyip istediğin yere koyabilirsin.
 • Top: 🐶 menüsünden "Top at" ya da her yerden Control+Option+T (imlecin olduğu yerden atar).
   Topu tutup fırlatabilir, tıklayıp zıplatabilirsin. Karamel koşup getirir ve imlecin dibine bırakır.
-• Mama: Karamel acıkınca mama kabına gidip inler. Kaba tıklayınca dolar, gelip yer.
+  Topu ekrandan kaldırmak için: 🐶 menüsü → "Topu kaldır".
+• Mama: Karamel acıkınca mama kabına gider. Kap boşsa bir kez ister ve yanında bekler.
+  Kaba tıklayınca dolar, gelip yer. Dolu bir kap birkaç öğün yeter.
   Kabı da sürükleyip istediğin yere koyabilirsin.
+• Karamel'in açlığı ve keyfi kaydedilir: uygulama kapalıyken de acıkır.
 • Okşamak: fareyi Karamel'in üstünde yavaşça gezdir — kuyruk sallar, kalpler çıkar.
 • Kovalamaca: fareyi Karamel'in yanında hızlı hızlı salla, imlecin peşine düşer.
 • Gece yorulur ve kendi yatağına gider, sabah gerinip esneyerek kalkar.
 • Uzun süre ilgilenmezsen sıkılır ve yanına gelir. Bildirim gelince havlar.
-• 50 dakika ara vermeden çalışırsan gelip mola vermeni söyler (menüden kapatılabilir).
+• Görüşmedeyken (bir uygulama mikrofonu kullanırken) sessiz kalır.
+• 50 dakika ara vermeden çalışırsan gelip mola vermeni söyler.
+• Gizle / göster: 🐶 menüsünden ya da her yerden Control+Option+H.
+• Tam ekran uygulamalarda görünmez (ayarlardan değiştirilebilir).
 • Birden fazla ekran varsa diğer ekranlara da geçer.
-• Menü çubuğundaki 🐶: Karamel'i çağır, yatağına yatır, Top at, Mamayı doldur,
-  Yatağı / Mama kabını göster, Mola hatırlatıcısı, Açılışta başlat, Ses, Çıkış.
-• Mac açılınca kendiliğinden başlar (🐶 menüsünden kapatılabilir).
+• Menü çubuğundaki 🐶: Karamel'i çağır (imlecin olduğu ekrana gelir), yatağına yatır, Top at, Topu kaldır,
+  Mamayı doldur, Yatağı / Mama kabını göster, Gizle, Mola hatırlatıcısı, Açılışta başlat, Ses, Ayarlar, Çıkış.
+
+AYARLAR (🐶 menüsü → Ayarlar…)
+• Köpeğin adı
+• Ses açık/kapalı, ses seviyesi, görüşmede sessiz kalma
+• Yatma ve kalkma saatleri
+• Mola hatırlatıcısı ve süresi
+• Kısayollar (top at, gizle/göster). Seçtiğin kısayolu başka bir uygulama kullanıyorsa burada uyarı çıkar.
+• Tam ekranda görünmeme, ekran paylaşımında görünmeme
 
 Gereken: macOS 13 (Ventura) veya daha yeni.

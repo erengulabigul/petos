@@ -62,8 +62,6 @@ final class Ball {
     private var rideFrame: CGRect?
     /// Yeni atıldı (Karamel kovalasın)
     var onThrown: (() -> Void)?
-    /// Bir yere kondu
-    var onLanded: (() -> Void)?
     var spin: CGFloat = 0
 
     let r: CGFloat = BallArt.size / 2
@@ -72,6 +70,8 @@ final class Ball {
     init(world: World) { self.world = world }
 
     var resting: Bool { exists && !carried && !held && platformID != nil }
+    /// Havada, yuvarlanıyor ya da fareyle tutuluyor
+    var isMoving: Bool { exists && !carried && (held || platformID == nil || vx != 0) }
     /// Durduğu yüzeyin y'si (ayak hizası)
     var floorY: CGFloat { y + r }
 
@@ -81,6 +81,13 @@ final class Ball {
         vx = max(-1800, min(1800, v.dx)); vy = max(-1800, min(1800, v.dy))
         platformID = nil; rideFrame = nil
         onThrown?()
+    }
+
+    /// Ekrandan kaldır
+    func remove() {
+        exists = false; carried = false; held = false
+        vx = 0; vy = 0
+        platformID = nil; rideFrame = nil
     }
 
     /// Ağızdan yere bırak
@@ -107,7 +114,7 @@ final class Ball {
             x += vx * d
             vx *= pow(0.25, d)
             if abs(vx) < 4 { vx = 0 }
-            spin += vx * d / r
+            spin = (spin + vx * d / r).truncatingRemainder(dividingBy: 2 * .pi)
             bounceWalls()
             if world.segment(for: pid, at: x, tolerance: 0) == nil { fall() }
             return
@@ -116,7 +123,7 @@ final class Ball {
         vy = min(vy + gravity * d, 1800)
         x += vx * d
         y += vy * d
-        spin += vx * d / r
+        spin = (spin + vx * d / r).truncatingRemainder(dividingBy: 2 * .pi)
         bounceWalls()
         let top = world.area(at: x, y: y).topY
         if y - r < top { y = top + r; vy = abs(vy) * 0.5 }
@@ -148,7 +155,6 @@ final class Ball {
             vy = 0
             platformID = id
             rideFrame = World.isGround(id) ? nil : world.window(id)
-            onLanded?()
         }
     }
 
@@ -182,13 +188,19 @@ final class BallController {
         panel.contentView = view
     }
 
+    /// Karamel gizlenince top da gizlenir
+    var suppressed = false
+
     func sync() {
-        let show = ball.exists && !ball.carried
+        let show = ball.exists && !ball.carried && !suppressed
         if show != panel.isVisible { show ? panel.orderFrontRegardless() : panel.orderOut(nil) }
         guard show else { return }
         let s = panel.frame.width
-        panel.setFrameOrigin(NSPoint(x: ball.x - s / 2, y: primaryHeight() - ball.y - s / 2))
-        view.needsDisplay = true
+        let origin = NSPoint(x: (ball.x - s / 2).rounded(), y: (primaryHeight() - ball.y - s / 2).rounded())
+        if origin != panel.frame.origin { panel.setFrameOrigin(origin) }
+        // yalnızca dönüş adımı değişince yeniden çiz
+        let q = BallView.quarter(ball.spin)
+        if q != view.drawnQuarter { view.needsDisplay = true }
     }
 }
 
@@ -198,6 +210,13 @@ final class BallView: NSView {
     private var dragging = false
     private var last: (p: NSPoint, t: TimeInterval)?
     private var vel = CGVector.zero
+    private(set) var drawnQuarter = -1
+
+    /// dönüşü 90°'lik adımlarla göster (pikseller keskin kalsın)
+    static func quarter(_ spin: CGFloat) -> Int {
+        guard spin.isFinite else { return 0 }
+        return (Int((spin / (.pi / 2)).rounded()) % 4 + 4) % 4
+    }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
@@ -205,8 +224,8 @@ final class BallView: NSView {
         guard let ball = controller?.ball else { return }
         NSGraphicsContext.current?.imageInterpolation = .none
         let img = BallArt.image
-        // dönüşü 90°'lik adımlarla göster (pikseller keskin kalsın)
-        let q = (Int((ball.spin / (.pi / 2)).rounded()) % 4 + 4) % 4
+        let q = BallView.quarter(ball.spin)
+        drawnQuarter = q
         NSGraphicsContext.saveGraphicsState()
         let t = NSAffineTransform()
         t.translateX(by: bounds.midX, yBy: bounds.midY)

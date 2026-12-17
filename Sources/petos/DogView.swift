@@ -1,14 +1,54 @@
 import AppKit
 
+/// Görüntüyü belirleyen her şey: değişmediyse yeniden çizmeye gerek yok (pil tasarrufu)
+struct RenderKey: Equatable {
+    var frame: Frame
+    var carry: Bool
+    var facing: CGFloat
+    var climbing: Bool
+    var climbSide: CGFloat
+    var rotation: CGFloat
+    var speech: String?
+    var clip: NSRect?
+    var hearts: [Int]
+    var zz: Int
+    var overlay: [NSRect]
+}
+
 final class DogView: NSView {
     weak var dog: Dog?
     /// Karamel'in önüne çizilecekler: yatağın ön duvarı, mama kabının önü (görüntü, bu görünümdeki yeri)
     var overlay: (() -> [(NSImage, NSRect)])?
     /// CG ekran koordinatına çevirmek için (y aşağı)
     var toCG: (NSPoint) -> CGPoint = { CGPoint(x: $0.x, y: $0.y) }
+    /// Karamel'in bulunduğu ekranın bu görünümdeki kısmı (balon ekran dışına taşmasın)
+    var screenClip: NSRect?
+    private var drawnKey: RenderKey?
+
+    private var sleepingZ: Bool {
+        guard let dog else { return false }
+        return dog.state == .sleeping || (dog.state == .inBed && dog.bedMode == .sleep)
+    }
+
+    func renderKey() -> RenderKey? {
+        guard let dog else { return nil }
+        return RenderKey(frame: dog.frame, carry: dog.carrying, facing: dog.facing,
+                         climbing: dog.state == .climbing, climbSide: dog.climbSide,
+                         rotation: dog.bodyRotation, speech: dog.speech,
+                         clip: dog.speech == nil ? nil : screenClip,
+                         hearts: dog.hearts.map { Int($0.age * 30) },
+                         zz: dog.speech == nil && sleepingZ ? Int(dog.anim * 8) : 0,
+                         overlay: overlay?().map { $0.1 } ?? [])
+    }
+
+    /// Görüntü değiştiyse yeniden çiz
+    func redrawIfNeeded() {
+        let k = renderKey()
+        if k != drawnKey { needsDisplay = true }
+    }
 
     private var downPoint: NSPoint?
-    private var dragging = false
+    private(set) var dragging = false
     private var lastDrag: (p: CGPoint, t: TimeInterval)?
     private var dragVel = CGVector.zero
 
@@ -16,6 +56,7 @@ final class DogView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let dog else { return }
+        drawnKey = renderKey()
         NSGraphicsContext.current?.imageInterpolation = .none
         let img = Sprites.image(dog.frame, carry: dog.carrying)
         let c = NSPoint(x: bounds.midX, y: bounds.midY)
@@ -52,37 +93,53 @@ final class DogView: NSView {
 
         let top = c.y + dog.bodyH / 2
         if let text = dog.speech {
-            drawBubble(text, bottom: top + 4, centerX: c.x)
-        } else if dog.state == .sleeping || (dog.state == .inBed && dog.bedMode == .sleep) {
+            drawBubble(text, bottom: top + 4, centerX: c.x, side: c.x + dog.bodyW / 2 + 4, otherSide: c.x - dog.bodyW / 2 - 4)
+        } else if sleepingZ {
             let phase = CGFloat(dog.anim.truncatingRemainder(dividingBy: 2) / 2)
             drawText("z", at: NSPoint(x: c.x + 14 + phase * 6, y: top - 6 + phase * 10), size: 11)
             drawText("Z", at: NSPoint(x: c.x + 26 + phase * 8, y: top + 6 + phase * 12), size: 15)
         }
     }
 
-    private func drawBubble(_ s: String, bottom: CGFloat, centerX: CGFloat) {
+    /// Konuşma balonu: normalde başın üstünde. Üstte yer yoksa (menü çubuğunun hemen altı) yana geçer.
+    /// side / otherSide: yana geçerken balonun yaslanacağı x (önce sağ, sığmazsa sol)
+    private func drawBubble(_ s: String, bottom: CGFloat, centerX: CGFloat, side: CGFloat, otherSide: CGFloat) {
         let attrs: [NSAttributedString.Key: Any] = [
             .font: NSFont.monospacedSystemFont(ofSize: 12, weight: .bold),
             .foregroundColor: NSColor(srgbRed: 0.24, green: 0.13, blue: 0.06, alpha: 1),
         ]
         let str = NSAttributedString(string: s, attributes: attrs)
         let sz = str.size()
+        // balonun kalabileceği alan: panel ∩ ekran
+        let area = (screenClip.map { $0.intersection(bounds) } ?? bounds).insetBy(dx: 2, dy: 2)
         var box = NSRect(x: centerX - sz.width / 2 - 7, y: bottom + 5, width: sz.width + 14, height: sz.height + 8)
-        box.origin.x = min(max(box.minX, 2), bounds.width - box.width - 2)   // panelden taşmasın
+        var tail = true
+        if box.maxY > area.maxY, !area.isEmpty {
+            // üstte yer yok: başın yanına
+            tail = false
+            box.origin.y = min(area.maxY, bottom) - box.height
+            box.origin.x = side + box.width <= area.maxX ? side : otherSide - box.width
+        }
+        box.origin.x = min(max(box.minX, area.minX), area.maxX - box.width)
+        box.origin.y = min(max(box.minY, area.minY), area.maxY - box.height)
         box = box.integral
         let path = NSBezierPath(roundedRect: box, xRadius: 6, yRadius: 6)
-        // kuyruk (köpeğe doğru küçük üçgen)
         let tx = min(max(centerX, box.minX + 10), box.maxX - 10)
-        path.move(to: NSPoint(x: tx - 5, y: box.minY + 1))
-        path.line(to: NSPoint(x: tx, y: box.minY - 5))
-        path.line(to: NSPoint(x: tx + 5, y: box.minY + 1))
+        if tail {
+            // kuyruk (köpeğe doğru küçük üçgen)
+            path.move(to: NSPoint(x: tx - 5, y: box.minY + 1))
+            path.line(to: NSPoint(x: tx, y: box.minY - 5))
+            path.line(to: NSPoint(x: tx + 5, y: box.minY + 1))
+        }
         NSColor.white.setFill()
         path.fill()
         NSColor(srgbRed: 0.24, green: 0.13, blue: 0.06, alpha: 1).setStroke()
         path.lineWidth = 2
         path.stroke()
-        NSColor.white.setFill()
-        NSRect(x: tx - 4, y: box.minY - 0.5, width: 8, height: 2.5).fill()
+        if tail {
+            NSColor.white.setFill()
+            NSRect(x: tx - 4, y: box.minY - 0.5, width: 8, height: 2.5).fill()
+        }
         str.draw(at: NSPoint(x: box.minX + 7, y: box.minY + 4))
     }
 

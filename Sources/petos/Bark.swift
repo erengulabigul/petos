@@ -8,22 +8,23 @@ enum BarkKind { case single, double, small, loud, growl, whine }
 final class BarkPlayer {
     static let sampleRate = 44100.0
 
-    var enabled: Bool {
-        didSet { UserDefaults.standard.set(enabled, forKey: "soundEnabled") }
-    }
+    var enabled = true
+    /// 0 … 1
+    var volume: Float = 0.6
+    /// Geçici olarak sessiz (ör. görüşme sırasında)
+    var quiet = false
 
     private var sounds: [BarkKind: Data] = [:]
     private var playing: [AVAudioPlayer] = []
 
     init() {
-        enabled = UserDefaults.standard.object(forKey: "soundEnabled") as? Bool ?? true
         for (k, s) in BarkPlayer.allSounds() { sounds[k] = BarkPlayer.wav(s) }
     }
 
     func play(_ kind: BarkKind) {
-        guard enabled, let data = sounds[kind], let p = try? AVAudioPlayer(data: data) else { return }
+        guard enabled, !quiet, volume > 0, let data = sounds[kind], let p = try? AVAudioPlayer(data: data) else { return }
         playing.removeAll { !$0.isPlaying }
-        p.volume = 0.6
+        p.volume = volume
         p.play()
         playing.append(p)
     }

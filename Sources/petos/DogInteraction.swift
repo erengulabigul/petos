@@ -1,0 +1,330 @@
+import AppKit
+
+/// Fare, top, okşama, tıklama, numaralar ve Mac olayları
+extension Dog {
+
+    // MARK: - Top
+
+    /// Top atıldı
+    func ballThrown() {
+        lastAttention = clock
+        switch state {
+        case .inBed:
+            if bedMode != .sleep { say("Hav! Top!", for: 1.2); onBark?(.small) }
+            return
+        case .held, .eating:
+            return
+        case .sleeping:
+            if Bool.random() { return }   // bazen duymaz
+        default:
+            break
+        }
+        if goal == .ball || goal == .bringBall { return }
+        needs.cheer(0.05)
+        say(["Top!", "Hav hav!", "Benim!"].randomElement()!, for: 1.2)
+        onBark?(.double)
+        setGoal(.ball)
+    }
+
+    /// Top menüden kaldırıldı
+    func ballRemoved() {
+        if goal == .ball || goal == .bringBall { endGoal() }
+    }
+
+    private func startBringing() {
+        goal = .bringBall
+        goalRuns = true
+        goalTime = 0
+    }
+
+    func pickUpBall() {
+        guard let b = ball, b.exists, !b.carried, !b.held else { endGoal(); return }
+        b.carried = true
+        say(["Buldum!", "Hap!"].randomElement()!, for: 1)
+        startBringing()
+        state = .idle; timer = 0.25
+    }
+
+    /// Havadaki topu ağzıyla yakala
+    func catchFlyingBall() {
+        guard goal == .ball, let b = ball, b.exists, !b.carried, !b.held, !b.resting else { return }
+        guard [.walking, .idle, .airborne, .sitting].contains(state) else { return }
+        let m = mouth
+        if hypot(b.x - m.x, b.y - m.y) < 24 {
+            b.carried = true
+            say("Yakaladım!", for: 1.2)
+            startBringing()
+            if state != .airborne { state = .idle; timer = 0.3 }
+        }
+    }
+
+    /// Ağzındaki topu düşür
+    func dropBall() {
+        guard let b = ball, b.carried else { return }
+        b.drop(at: mouth, vx: facing * 40)
+    }
+
+    // MARK: - İmleç
+
+    /// İmleç köpeğe yakın mı (okşama ve sallama algısı için akıcı döngü gerekir)
+    func cursorNear(_ m: CGPoint) -> Bool {
+        let c = center
+        return hypot(m.x - c.x, m.y - c.y) < 340
+    }
+
+    /// Her karede fare konumu (CG). buttons: bir tuş basılı mı
+    func trackMouse(_ m: CGPoint, buttons: Bool, dt: Double) {
+        let prev = samples.last?.p ?? m
+        let step = hypot(m.x - prev.x, m.y - prev.y)
+        samples.append((m, clock))
+        samples.removeAll { clock - $0.t > 0.7 }
+        shakeCooldown -= dt
+
+        // imleci köpeğin yanında hızlı hızlı sallamak
+        if shakeCooldown <= 0, samples.count > 8, !buttons {
+            var path: CGFloat = 0, rev = 0, lastDir: CGFloat = 0
+            for i in 1..<samples.count {
+                let dx = samples[i].p.x - samples[i - 1].p.x
+                path += hypot(dx, samples[i].p.y - samples[i - 1].p.y)
+                if abs(dx) > 3 {
+                    let d: CGFloat = dx > 0 ? 1 : -1
+                    if lastDir != 0 && d != lastDir { rev += 1 }
+                    lastDir = d
+                }
+            }
+            let c = center
+            if path > 650, rev >= 3, hypot(m.x - c.x, m.y - c.y) < 320 {
+                shakeCooldown = 6
+                cursorShaken()
+            }
+        }
+
+        // yavaşça üstünde gezdirmek = okşamak
+        let c = center
+        let over = abs(m.x - c.x) < 46 && abs(m.y - (c.y + 4)) < 34
+        let speed = step / CGFloat(max(dt, 0.001))
+        if over && !buttons && speed > 15 && speed < 1100 {
+            petAccum += step
+        } else {
+            petAccum = max(0, petAccum - CGFloat(dt) * 80)
+        }
+        if petAccum > 140 {
+            petAccum = 120
+            pet()
+        }
+        if clock - lastPet > 1.0 {
+            if state == .petted { state = .sitting; timer = 1.5 }
+            if state == .inBed && bedMode == .happy { bedMode = .lie; timer = 4 }
+        }
+    }
+
+    private func cursorShaken() {
+        guard goal == nil || goal == .chase else { return }
+        switch state {
+        case .idle, .walking, .sitting, .petted, .trick: break
+        case .sleeping: if Bool.random() { return }
+        default: return
+        }
+        lastAttention = clock
+        if goal == nil {
+            say(["Hav hav!", "Yakalayacağım!", "Oyun!"].randomElement()!, for: 1.2)
+            onBark?(.double)
+        }
+        setGoal(.chase)
+    }
+
+    private func pet() {
+        lastPet = clock
+        lastAttention = clock
+        needs.cheer(0.01)
+        switch state {
+        case .inBed:
+            if bedMode != .happy {
+                bedMode = .happy
+                say(["Ohh...", "Mmm...", "Çok güzel!"].randomElement()!, for: 1.6)
+            }
+            timer = max(timer, 3)
+        case .idle, .sitting, .walking, .sleeping, .trick:
+            if let g = goal {
+                switch g {
+                case .chase, .visit: break
+                default: return          // top / mama peşindeyken okşanmayı umursamaz
+                }
+            }
+            goal = nil
+            plan = nil
+            running = false
+            state = .petted
+            say(["Ohh, çok güzel!", "Mmm...", "Kaşı kaşı!", "Daha daha!"].randomElement()!, for: 1.6)
+        default:
+            break
+        }
+    }
+
+    func updateHearts(_ dt: Double) {
+        for i in hearts.indices { hearts[i].age += dt }
+        hearts.removeAll { $0.age > 1.4 }
+        let happy = state == .petted || (state == .inBed && bedMode == .happy)
+        guard happy else { return }
+        heartTimer -= dt
+        if heartTimer <= 0 {
+            heartTimer = 0.45
+            hearts.append(Heart(dx: .random(in: -22...22), age: 0))
+        }
+    }
+
+    // MARK: - Numaralar
+
+    func startTrick(_ t: Trick) {
+        guard platformID != nil else { return }
+        trick = t
+        trickTime = 0
+        switch t {
+        case .scratch: trickDuration = 2.2
+        case .stretch: trickDuration = 1.8
+        case .yawn: trickDuration = 1.5; say("Haaaauuu...", for: 1.4)
+        case .alert: trickDuration = 1.6
+        case .tailChase: trickDuration = 2.6; say(["Kuyruğum!", "Dur yakalayacağım!"].randomElement()!, for: 1.4)
+        case .roll: trickDuration = 3.2
+        }
+        plan = nil
+        running = false
+        state = .trick
+    }
+
+    func updateTrick(_ dt: Double) {
+        let before = trickTime
+        trickTime += dt
+        if trick == .tailChase {
+            // kendi etrafında dön
+            facing = Int(trickTime / 0.3) % 2 == 0 ? 1 : -1
+            let step = 90 * CGFloat(min(dt, 0.05))
+            x += facing * step
+            advanceWalk(step, run: true)
+        }
+        if trick == .roll && before < 0.6 && trickTime >= 0.6 { say("Karnımı kaşı!", for: 1.8) }
+        guard trickTime >= trickDuration else { return }
+        switch trick {
+        case .tailChase:
+            say(["Yakalayamadım!", "Başım döndü..."].randomElement()!, for: 1.6)
+            state = .sitting; timer = 1.5
+        case .roll:
+            state = .sitting; timer = 1.2
+        case .stretch where morningOut:
+            morningOut = false
+            startTrick(.yawn)
+        default:
+            state = .idle; timer = 0.4
+        }
+    }
+
+    // MARK: - Mac olayları
+
+    /// Bir bildirim geldi
+    func notified() {
+        switch state {
+        case .inBed:
+            guard bedMode != .sleep else { return }
+            bedMode = .sit; timer = 3
+        case .idle, .walking, .sitting, .petted, .sleeping:
+            guard goal == nil else { break }
+            startTrick(.alert)
+            facing = 1          // bildirimler sağ üstten gelir
+        case .trick:
+            break
+        default:
+            return
+        }
+        say(["Hav! Bildirim!", "Hav! Bir şey geldi!", "Hav hav!"].randomElement()!, for: 1.6)
+        onBark?(.single)
+    }
+
+    /// Uzun süredir bilgisayar başındasın
+    func remindBreak() {
+        let msg = ["Mola ver, oynayalım!", "Biraz dinlen!", "Hadi mola!"].randomElement()!
+        switch state {
+        case .inBed:
+            bedMode = .sit; timer = 4
+            say(msg, for: 4); onBark?(.whine)
+        case .held, .eating:
+            say(msg, for: 3)
+        default:
+            if goal == .ball || goal == .bringBall { say(msg, for: 3); return }
+            setGoal(.visit(msg))
+        }
+    }
+
+    // MARK: - Tıklama ve sürükleme
+
+    /// Köpeğe tıklanınca: bazen havlar ve zıplar, bazen adını söyler, bazen kuyruk sallar.
+    func poke() {
+        lastAttention = clock
+        needs.cheer(0.03)
+        if state == .inBed { pokeInBed(); return }
+        if state == .sleeping {
+            say(["Hı? Uyuyordum...", "Grrr... uyuyordum", "Hmmrrr"].randomElement()!)
+            onBark?(.growl)
+            state = .idle; timer = 1.5
+            return
+        }
+        guard goal == nil, [.idle, .walking, .sitting, .petted].contains(state) else {
+            say(["Hav!", "Wuuu!"].randomElement()!, for: 1)
+            onBark?(.small)
+            return
+        }
+        plan = nil
+        running = false
+        switch Int.random(in: 0..<10) {
+        case 0..<4:
+            let barks: [(String, BarkKind)] = [("Hav!", .single), ("Hav hav!", .double), ("HAV!", .loud), ("Arf!", .small)]
+            let (text, kind) = barks.randomElement()!
+            say(text, for: 1.2)
+            onBark?(kind)
+            vx = 0; vy = -380
+            state = .airborne
+            platformID = nil
+            rideFrame = nil
+        case 4..<7:
+            say(["Ben \(name)!", "\(name) 🐾", "Adım \(name)!", "\(name) burada!"].randomElement()!)
+            state = .sitting; timer = 2
+        default:
+            // istekler: üzgün inleme
+            say([hunger > 0.6 ? "Mama?" : "Oyna benimle!", "Oyna benimle!", "Top atar mısın?", "Sıkıldım...", "Kaşı beni!"].randomElement()!, for: 2)
+            onBark?(.whine)
+            state = .sitting; timer = 2.2
+        }
+    }
+
+    func grab() {
+        lastAttention = clock
+        leaveBed()
+        stopEating()
+        dropBall()
+        goal = nil
+        leapTarget = nil
+        morningOut = false
+        // kucağa alınınca bazen hırlar, bazen inler
+        if Bool.random() {
+            say("Grrr...", for: 1.4); onBark?(.growl)
+        } else {
+            say(["Bırak beni!", "Iıııh..."].randomElement()!, for: 1.4); onBark?(.whine)
+        }
+        state = .held
+        plan = nil
+        platformID = nil
+        rideFrame = nil
+    }
+
+    func hold(at p: CGPoint) {
+        x = p.x
+        y = p.y + bodyH / 2
+    }
+
+    func release(velocity v: CGVector) {
+        vx = max(-1500, min(1500, v.dx))
+        vy = max(-1500, min(1500, v.dy))
+        if abs(vx) > 20 { facing = vx > 0 ? 1 : -1 }
+        state = .airborne
+        _ = tryEnterBed()
+    }
+}

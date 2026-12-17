@@ -15,11 +15,13 @@ cd "$(dirname "$0")"
 APP_NAME="petos"
 EXEC="petos"           # SwiftPM ürün adı
 BUNDLE_ID="com.petos.app"
-VERSION="1.0"
+VERSION="$(tr -d '[:space:]' < VERSION)"                       # sürüm: VERSION dosyası
+BUILD="$(git rev-list --count HEAD 2>/dev/null || echo 1)"    # derleme numarası: commit sayısı
 APP="build/$APP_NAME.app"
 
 MODE="${1:-}"
 
+echo "==> Sürüm $VERSION ($BUILD)"
 echo "==> Derleniyor (release, Apple Silicon + Intel)"
 swift build -c release --arch arm64 --arch x86_64
 BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/$EXEC"
@@ -48,7 +50,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>$VERSION</string>
-    <key>CFBundleVersion</key><string>$VERSION</string>
+    <key>CFBundleVersion</key><string>$BUILD</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>

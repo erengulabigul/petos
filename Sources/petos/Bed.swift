@@ -107,11 +107,18 @@ final class BedController {
     /// Karamel yatakta mı (öyleyse ön duvarı DogView çizer)
     var occupied = false { didSet { view.needsDisplay = true } }
 
+    /// Kullanıcı menüden gösterdi mi
     var visible: Bool {
         didSet {
             UserDefaults.standard.set(visible, forKey: "bedVisible")
-            visible ? panel.orderFrontRegardless() : panel.orderOut(nil)
+            updateShown()
         }
+    }
+    /// Karamel gizliyken geçici olarak saklanır
+    var suppressed = false { didSet { updateShown() } }
+
+    private func updateShown() {
+        visible && !suppressed ? panel.orderFrontRegardless() : panel.orderOut(nil)
     }
 
     /// Ekrandaki yeri (CG koordinatları: sol-üst köken)
@@ -185,6 +192,7 @@ final class BedView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
+        if let win = window { fitOnScreen(win) }   // ekran dışına bırakılmasın
         controller?.savePosition()
         dragStart = nil
     }
