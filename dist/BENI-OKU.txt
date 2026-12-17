@@ -1,0 +1,38 @@
+petos — masaüstünde gezen köpek Karamel 🐶
+
+KURULUM (eski sürüm varsa: önce 🐶 menüsünden Çıkış yap, sonra yenisini üstüne kopyala)
+1) petos uygulamasını yandaki "Applications" (Uygulamalar) klasörüne sürükle.
+2) Uygulamalar klasöründen petos'u aç.
+
+"Açılamıyor / geliştirici doğrulanamadı" uyarısı çıkarsa (bir kere yapılır):
+  • Uyarıda "Bitti" de.
+  • Sistem Ayarları → Gizlilik ve Güvenlik'e git, aşağı kaydır.
+  • "petos engellendi" yazısının yanındaki "Yine de Aç" düğmesine bas, şifreni gir.
+  • petos'u tekrar aç ve "Yine de Aç" de.
+
+"Yine de Aç" düğmesi görünmüyorsa ya da "hasarlı" uyarısı çıkarsa:
+  • Terminal'i aç (Spotlight'ta "Terminal" yaz), şunu yapıştırıp Enter'a bas:
+      xattr -dr com.apple.quarantine /Applications/petos.app
+  • Sonra petos'u normal şekilde aç.
+
+KULLANIM
+• Karamel pencerelerin üstünde gezer, zıplar, tırmanır, koşar.
+• Tıkla: havlar, adını söyler, bir şeyler ister.
+• Tutup sürükle: kucağına alırsın, bırakınca düşer (fırlatabilirsin de).
+• Yatak: Karamel'i tutup yatağına bırakırsan orada kalır (uyur, yatar, oturur).
+  Yataktan dışarı bırakırsan yine gezmeye başlar. Yatağı sürükleyip istediğin yere koyabilirsin.
+• Top: 🐶 menüsünden "Top at" ya da her yerden Control+Option+T (imlecin olduğu yerden atar).
+  Topu tutup fırlatabilir, tıklayıp zıplatabilirsin. Karamel koşup getirir ve imlecin dibine bırakır.
+• Mama: Karamel acıkınca mama kabına gidip inler. Kaba tıklayınca dolar, gelip yer.
+  Kabı da sürükleyip istediğin yere koyabilirsin.
+• Okşamak: fareyi Karamel'in üstünde yavaşça gezdir — kuyruk sallar, kalpler çıkar.
+• Kovalamaca: fareyi Karamel'in yanında hızlı hızlı salla, imlecin peşine düşer.
+• Gece yorulur ve kendi yatağına gider, sabah gerinip esneyerek kalkar.
+• Uzun süre ilgilenmezsen sıkılır ve yanına gelir. Bildirim gelince havlar.
+• 50 dakika ara vermeden çalışırsan gelip mola vermeni söyler (menüden kapatılabilir).
+• Birden fazla ekran varsa diğer ekranlara da geçer.
+• Menü çubuğundaki 🐶: Karamel'i çağır, yatağına yatır, Top at, Mamayı doldur,
+  Yatağı / Mama kabını göster, Mola hatırlatıcısı, Açılışta başlat, Ses, Çıkış.
+• Mac açılınca kendiliğinden başlar (🐶 menüsünden kapatılabilir).
+
+Gereken: macOS 13 (Ventura) veya daha yeni.
