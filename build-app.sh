@@ -2,7 +2,9 @@
 # petos.app paketini oluşturur.
 #   ./build-app.sh            -> build/petos.app
 #   ./build-app.sh --install  -> ayrıca /Applications'a kopyalar ve başlatır
-#   ./build-app.sh --dist     -> paylaşmak için dist/petos.dmg (Apple Silicon + Intel)
+#   ./build-app.sh --dist     -> paylaşmak için dist/petos.dmg ve dist/petos.zip (Apple Silicon + Intel)
+#   ./build-app.sh --publish  -> --dist + GitHub'da yeni sürüm (VERSION dosyasındaki numarayla).
+#                                Arkadaşların install.sh ile bu sürümü kurar / günceller.
 #
 # Developer ID ile imza + notarize (uyarısız paylaşım) için bir kere:
 #   1) Xcode → Settings → Accounts → Manage Certificates → + → "Developer ID Application"
@@ -20,6 +22,14 @@ BUILD="$(git rev-list --count HEAD 2>/dev/null || echo 1)"    # derleme numaras�
 APP="build/$APP_NAME.app"
 
 MODE="${1:-}"
+DIST=""
+if [ "$MODE" = "--dist" ] || [ "$MODE" = "--publish" ]; then DIST=1; fi
+if [ "$MODE" = "--publish" ]; then
+    if gh release view "v$VERSION" >/dev/null 2>&1; then
+        echo "!! v$VERSION zaten yayınlanmış. Önce VERSION dosyasındaki numarayı artır (ör. 1.1.1)."
+        exit 1
+    fi
+fi
 
 echo "==> Sürüm $VERSION ($BUILD)"
 echo "==> Derleniyor (release, Apple Silicon + Intel)"
@@ -68,8 +78,8 @@ else
     codesign --force --sign - "$APP"
 fi
 
-if [ "$MODE" = "--dist" ]; then
-    echo "==> Paylaşım dosyası (DMG) hazırlanıyor"
+if [ -n "$DIST" ]; then
+    echo "==> Paylaşım dosyaları (DMG, ZIP) hazırlanıyor"
     mkdir -p dist
     STAGE="$TMP/dmg"
     mkdir -p "$STAGE"
@@ -89,7 +99,21 @@ if [ "$MODE" = "--dist" ]; then
             echo "!! Notarize bilgisi yok (profil: $NOTARY_PROFILE) — DMG imzalı ama notarize edilmedi"
         fi
     fi
-    echo "==> Hazır: dist/$APP_NAME.dmg"
+    rm -f "dist/$APP_NAME.zip"
+    ditto -c -k --keepParent "$APP" "dist/$APP_NAME.zip"     # install.sh bunu indirir
+    echo "==> Hazır: dist/$APP_NAME.dmg, dist/$APP_NAME.zip"
+fi
+
+if [ "$MODE" = "--publish" ]; then
+    echo "==> GitHub'da v$VERSION yayınlanıyor"
+    git push origin HEAD
+    gh release create "v$VERSION" "dist/$APP_NAME.zip" "dist/$APP_NAME.dmg" \
+        --title "petos $VERSION" \
+        --notes "Kurmak ya da güncellemek için Terminal'e yapıştır:
+
+\`\`\`
+curl -fsSL https://raw.githubusercontent.com/erengulabigul/petos/main/install.sh | bash
+\`\`\`"
 fi
 
 if [ "$MODE" = "--install" ]; then

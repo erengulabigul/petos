@@ -1,6 +1,14 @@
 petos — masaüstünde gezen köpek Karamel 🐶
 
-KURULUM (eski sürüm varsa: önce 🐶 menüsünden Çıkış yap, sonra yenisini üstüne kopyala)
+EN KOLAY KURULUM VE GÜNCELLEME
+Terminal'i aç (Spotlight'ta "Terminal" yaz), şu satırı yapıştırıp Enter'a bas:
+
+    curl -fsSL https://raw.githubusercontent.com/erengulabigul/petos/main/install.sh | bash
+
+Eski sürümü kendisi kapatır, yenisini kurar ve açar. Hiçbir uyarıyla uğraşmazsın.
+Güncellemek için aynı satırı tekrar çalıştırman yeterli.
+
+DMG İLE KURULUM (eski sürüm varsa: önce 🐶 menüsünden Çıkış yap, sonra yenisini üstüne kopyala)
 1) petos uygulamasını yandaki "Applications" (Uygulamalar) klasörüne sürükle.
 2) Uygulamalar klasöründen petos'u aç.
 3) İlk açılışta "Mac açılınca da gelsin mi?" diye sorar. İstersen sonra 🐶 menüsünden değiştirebilirsin.

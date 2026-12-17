@@ -18,6 +18,18 @@ macOS için küçük bir masaüstü hayvanı. Karamel pencerelerin üstünde gez
 
 Kullanım ayrıntıları için [dist/BENI-OKU.txt](dist/BENI-OKU.txt) dosyasına bak.
 
+## Kurulum ve güncelleme
+
+Terminal'i aç (Spotlight'ta "Terminal" yaz), şu satırı yapıştırıp Enter'a bas:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/erengulabigul/petos/main/install.sh | bash
+```
+
+Bu komut en son sürümü indirir, açıksa eski sürümü kapatır, Uygulamalar klasörüne kurar ve başlatır. Ayarlar ve Karamel'in durumu korunur. Güncellemek için aynı satırı tekrar çalıştırman yeterli. Terminal'den indirildiği için macOS'un "geliştirici doğrulanamadı" uyarısı çıkmaz.
+
+İstersen [Sürümler](https://github.com/erengulabigul/petos/releases/latest) sayfasından DMG'yi indirip elle de kurabilirsin. Bu durumda ilk açılışta uyarı çıkar; ne yapacağın [dist/BENI-OKU.txt](dist/BENI-OKU.txt) dosyasında yazıyor.
+
 ## Gereksinimler
 
 - macOS 13 (Ventura) veya daha yeni
@@ -32,8 +44,11 @@ swift test                     # testler
 
 ./build-app.sh                 # build/petos.app
 ./build-app.sh --install       # /Applications'a kurar ve başlatır
-./build-app.sh --dist          # dist/petos.dmg (Apple Silicon + Intel)
+./build-app.sh --dist          # dist/petos.dmg ve dist/petos.zip (Apple Silicon + Intel)
+./build-app.sh --publish       # --dist + GitHub'da yeni sürüm yayınlar (install.sh bunu kurar)
 ```
+
+Yeni sürüm yayınlamak için `VERSION` dosyasındaki numarayı artır (ör. `1.1.1`), commit'le ve `./build-app.sh --publish` çalıştır.
 
 Sürüm numarası `VERSION` dosyasından okunur. Derleme numarası commit sayısıdır.
 

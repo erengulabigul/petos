@@ -4,3 +4,7 @@ build/
 dist/*.dmg
 .swiftpm/
 xcuserdata/
+
+# referans görseller (telifli, repoya girmez)
+ornek*.webp
+dist/*.zip
