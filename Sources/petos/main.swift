@@ -925,7 +925,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     @objc func setClothColor(_ sender: NSMenuItem) {
         guard WearColor.allCases.indices.contains(sender.tag) else { return }
         prefs.clothColor = WearColor.allCases[sender.tag]
-        if !prefs.cloth.colorable { prefs.cloth = .sweater }
+        if prefs.cloth == .none { prefs.cloth = .sweater }   // üstünde bir şey yoksa kazak giyer; varsa yalnızca rengi değişir
         admireLook()
     }
 

@@ -73,8 +73,8 @@ enum Cloth: String, CaseIterable, Identifiable {
         case .cape: return "Süper kahraman pelerini"
         }
     }
-    /// Rengi seçilebilir mi (yağmurluk hep sarı)
-    var colorable: Bool { self != .none && self != .raincoat }
+    /// Rengi seçilebilir mi
+    var colorable: Bool { self != .none }
 }
 
 /// Gözlük
@@ -229,7 +229,7 @@ extension Rig {
         } else {
             let back: Double = cloth == .tshirt ? -5 : (cloth == .raincoat ? -14 : -9)
             let neckEnd: Double = cloth == .tshirt ? 0.12 : (cloth == .sweater ? 0.5 : 0.32)
-            let main: Mat = cloth == .raincoat ? .yellow : m
+            let main: Mat = m
             for y in 0..<c.h {
                 for x in 0..<c.w {
                     let i = y * c.w + x
@@ -263,14 +263,14 @@ extension Rig {
                 let n = V2(-u.y, u.x)
                 let hood = nb + axis * 0.55 - n * 4.2
                 let before = c
-                c.ellipse(hood, V2(3.0, 2.4), rot: atan2(u.y, u.x), .yellow, layer: L, bias: -1)
+                c.ellipse(hood, V2(3.0, 2.4), rot: atan2(u.y, u.x), m, layer: L, bias: -1)
                 for i in 0..<c.mat.count where c.mat[i] != before.mat[i] { cloth_.insert(i) }
                 // iki düğme
                 for k in [0.0, 1.0] {
                     let b = body(p, V2(4.5 + k * 3.2, 2.6))
                     let (bx, by) = Canvas.px(b)
                     let bi = by * c.w + bx
-                    if c.inside(bx, by), cloth_.contains(bi) { c.mat[bi] = .orange; c.tone[bi] = 0 }
+                    if c.inside(bx, by), cloth_.contains(bi) { c.mat[bi] = .rim; c.tone[bi] = 1 }
                 }
             }
         }
@@ -282,7 +282,7 @@ extension Rig {
                 seam.append(i)
             }
         }
-        for i in seam where c.mat[i] != .orange { c.tone[i] = 0 }
+        for i in seam where c.mat[i] != .rim { c.tone[i] = 0 }
     }
 
     // MARK: Boyun

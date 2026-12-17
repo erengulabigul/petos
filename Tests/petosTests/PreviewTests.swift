@@ -168,7 +168,7 @@ final class PreviewTests: XCTestCase {
     /// Kıyafetler yakından
     func testRenderClothes() throws {
         try renderCloseup([Look(cloth: .sweater, clothColor: .red), Look(cloth: .tshirt, clothColor: .blue),
-                           Look(cloth: .raincoat), Look(cloth: .cape, clothColor: .red),
+                           Look(cloth: .raincoat, clothColor: .blue), Look(cloth: .cape, clothColor: .red),
                            Look(hat: .santa, neck: .collar, color: .green, cloth: .sweater, clothColor: .green)], "clothes.png")
     }
 
