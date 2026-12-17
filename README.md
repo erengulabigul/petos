@@ -1,6 +1,6 @@
 # petos — masaüstünde gezen köpek Karamel 🐶
 
-macOS için küçük bir masaüstü hayvanı. Karamel pencerelerin üstünde gezer, zıplar, tırmanır, oyuncaklarıyla oynar, acıkınca mama kabına gider, gece yatağında uyur. Bütün çizimler (pixel art) ve sesler koddan üretilir; projede tek bir görsel ya da ses dosyası yok.
+macOS ve Windows için küçük bir masaüstü hayvanı. Karamel pencerelerin üstünde gezer, zıplar, tırmanır, oyuncaklarıyla oynar, acıkınca mama kabına gider, gece yatağında uyur. Bütün çizimler (pixel art) ve sesler koddan üretilir; projede tek bir görsel ya da ses dosyası yok.
 
 ![Karamel](preview/karamel.gif)
 
@@ -43,6 +43,18 @@ macOS için küçük bir masaüstü hayvanı. Karamel pencerelerin üstünde gez
 Kullanım ayrıntıları için [dist/BENI-OKU.txt](dist/BENI-OKU.txt) dosyasına bak.
 
 ## Kurulum ve güncelleme
+
+### Windows (deneme sürümü)
+
+1. **[petos-windows.zip](https://github.com/erengulabigul/petos/releases/latest/download/petos-windows.zip)** dosyasını indir.
+2. Zip'e sağ tıkla → **Tümünü ayıkla…** → bir klasöre çıkar (ör. Belgeler\petos). Zip'in içinden doğrudan çalıştırma.
+3. Çıkan klasördeki **petos.exe**'ye çift tıkla.
+4. Mavi "Windows bilgisayarınızı korudu" uyarısı çıkarsa **Ek bilgi → Yine de çalıştır** (program imzalı olmadığı için bir kere çıkar).
+5. Menü saatin yanındaki köpek simgesinde (görünmüyorsa ^ okuna tıkla). Karamel'e ya da Reçel'e sağ tıklamak da menüyü açar.
+
+Güncellemek için menüden Çıkış yap, yeni zip'i aynı klasöre çıkarıp dosyaların üstüne yaz. Windows sürümünde şimdilik kıyafetler, günlük, rozetler, hava durumu, odak ve fotoğraf yok. Ayrıntılar: [dist/BENI-OKU-Windows.txt](dist/BENI-OKU-Windows.txt).
+
+### Mac
 
 Terminal'i aç (Spotlight'ta "Terminal" yaz), şu satırı yapıştırıp Enter'a bas:
 
@@ -109,6 +121,12 @@ Sürüm numarası `VERSION` dosyasından okunur. Derleme numarası commit sayıs
 - `PETOS_PREVIEW_DIR=/tmp/petos-onizleme swift test --filter PreviewTests` çizimlerin önizlemelerini üretir (`scenes.png`, `hats.png`, `wardrobe.png`, `decor.png`, `dance.png`, `photo.png`, `photo-birthday.png`, `menu.png`, `cat.png`, `cat-walk.gif`, `cat-home.png`, `cat-collar.png`).
 
 ## Kod yapısı
+
+`Sources/petos` üç klasöre ayrılır. Package.swift platforma göre kabuğu seçer; çekirdek her iki platformda da aynıdır:
+
+- `Core/` — her platformda derlenen, yalnızca Foundation kullanan çekirdek: beyinler, fizik, çizimler (piksel dizisi), ses sentezi, günlük, rozetler.
+- `Mac/` — AppKit kabuğu: pencereler, menü, ayarlar, güncelleyici, sistem olayları.
+- `Windows/` — Win32 kabuğu: katmanlı saydam pencereler ve yazılım çizici (`Surface`, `PetPainter`), uygulama mantığı (`Shell`), bildirim alanı menüsü, `EnumWindows` ile platformlar, `PlaySound`, başlangıçta çalıştırma. CI'da Windows'ta derlenir, test edilir, zip'lenir ve sürüme eklenir.
 
 | Dosya | İçerik |
 |---|---|

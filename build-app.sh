@@ -109,11 +109,13 @@ if [ "$MODE" = "--publish" ]; then
     git push origin HEAD
     gh release create "v$VERSION" "dist/$APP_NAME.zip" "dist/$APP_NAME.dmg" \
         --title "petos $VERSION" \
-        --notes "Kurmak ya da güncellemek için Terminal'e yapıştır:
+        --notes "**Mac:** kurmak ya da güncellemek için Terminal'e yapıştır:
 
 \`\`\`
 curl -fsSL https://raw.githubusercontent.com/erengulabigul/petos/main/install.sh | bash
-\`\`\`"
+\`\`\`
+
+**Windows (deneme):** [petos-windows.zip](https://github.com/erengulabigul/petos/releases/latest/download/petos-windows.zip) indir, klasöre çıkar, petos.exe'yi aç. (Zip birkaç dakika içinde otomatik eklenir.)"
 fi
 
 if [ "$MODE" = "--install" ]; then
