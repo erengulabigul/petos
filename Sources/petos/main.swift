@@ -6,6 +6,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     let prefs = Prefs()
     let world = World()
     lazy var dog = Dog(world: world)
+    /// Reçel: Karamel'in ev arkadaşı kedi
+    lazy var cat = Cat(world: world)
+    var catCtl: CatController!
+    var catItem: NSMenuItem!, catShowItem: NSMenuItem!, dogMenuItem: NSMenuItem!
+    var catBed: CatThingController!, catBowl: CatThingController!
+    var catBedItem: NSMenuItem!, catBowlItem: NSMenuItem!, catCollarItem: NSMenuItem!
+    var catFullItem: NSMenuItem!, catMoodItem: NSMenuItem!, catFurItem: NSMenuItem!, catMealItem: NSMenuItem!
+    /// Reçel gizliyken saklanan menü satırları
+    var catOnlyItems: [NSMenuItem] = []
     /// Bütün oyuncaklar (her türden bir tane)
     lazy var toys: [Toy] = ToyKind.allCases.map { Toy($0, world: world) }
     func toy(_ k: ToyKind) -> Toy { toys.first { $0.kind == k }! }
@@ -114,7 +123,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             guard let self, self.bed.visible else { return nil }
             return self.bed.rectCG(primaryHeight: self.world.primaryHeight)
         }
-        dog.onBedChange = { [weak self] inBed in self?.bed.occupied = inBed }
+        dog.onBedChange = { [weak self] _ in self?.updateBedOccupancy() }
         dog.bowlRect = { [weak self] in
             guard let self, self.bowl.visible else { return nil }
             return self.bowl.rectCG(primaryHeight: self.world.primaryHeight)
@@ -157,6 +166,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             return []
         }
         panel.contentView = view
+
+        // Reçel (Karamel'in arkasında kalır)
+        cat.dog = dog
+        cat.onSound = { [weak self] kind in self?.barks.play(kind) }
+        cat.onPetted = { [weak self] in self?.dog.diary.add(\.catPets) }
+        catCtl = CatController(cat: cat, primaryHeight: { [unowned self] in world.primaryHeight })
+        dog.catSpot = { [weak self] in
+            guard let self, catCtl.shown, cat.platformID != nil else { return nil }
+            return Dog.CatSpot(x: cat.x, y: cat.y, platformID: cat.platformID,
+                               resting: [.sleeping, .loafing, .grooming].contains(cat.state))
+        }
+        setUpCatHome()
+        cat.spawn(near: dog.x)
+        if prefs.catOn { catCtl.show() }
         panel.orderFrontRegardless()
 
         settings = SettingsWindowController(prefs: prefs)
@@ -260,6 +283,61 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             default: weather.set(WeatherNow(sky: .rain, temp: 12))
             }
         }
+        dnc.addObserver(forName: Notification.Name("com.petos.debug.snap"), object: nil, queue: .main) { [weak self] n in
+            // iki panelin görüntüsünü, ekrandaki yerleriyle tek PNG'ye yazar (ekran görüntüsü izni gerekmez)
+            guard let self, let path = n.object as? String else { return }
+            let views: [(NSView, NSRect)] = [(catCtl.view, catCtl.panel.frame), (view, panel.frame)]
+            NSLog("snap cat=\(cat.state) x=\(cat.x) y=\(cat.y) frame=\(cat.frame) panel=\(catCtl.panel.frame) shown=\(catCtl.shown) vis=\(catCtl.panel.isVisible) dog=\(dog.x),\(dog.y)")
+            let box = views.map(\.1).reduce(views[0].1) { $0.union($1) }.insetBy(dx: -20, dy: -20)
+            let out = NSImage(size: box.size)
+            out.lockFocus()
+            NSColor(srgbRed: 0.8, green: 0.86, blue: 0.92, alpha: 1).setFill()
+            NSRect(origin: .zero, size: box.size).fill()
+            for (v, f) in views where v.window?.isVisible == true {
+                guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(f.width * 2), pixelsHigh: Int(f.height * 2),
+                                                 bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                                 colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { continue }
+                rep.size = f.size
+                v.cacheDisplay(in: v.bounds, to: rep)
+                rep.draw(in: NSRect(x: f.minX - box.minX, y: f.minY - box.minY, width: f.width, height: f.height))
+            }
+            out.unlockFocus()
+            if let t = out.tiffRepresentation, let r = NSBitmapImageRep(data: t), let png = r.representation(using: .png, properties: [:]) {
+                try? png.write(to: URL(fileURLWithPath: path))
+            }
+        }
+        dnc.addObserver(forName: Notification.Name("com.petos.debug.menu"), object: nil, queue: .main) { [weak self] _ in
+            guard let self, let m = statusItem.menu else { return }
+            updateMenu()
+            func dump(_ m: NSMenu, _ d: Int) -> [String] {
+                m.items.filter { !$0.isHidden }.flatMap { i -> [String] in
+                    let pad = String(repeating: "    ", count: d + i.indentationLevel)
+                    let line = i.isSeparatorItem ? pad + "────" : pad + (i.attributedTitle?.string ?? i.title) + (i.state == .on ? "  ✓" : "") + (i.submenu != nil ? "  ▸" : "")
+                    return [line] + (i.submenu.map { dump($0, d + i.indentationLevel + 1) } ?? [])
+                }
+            }
+            NSLog("MENU\n" + dump(m, 0).joined(separator: "\n"))
+        }
+        dnc.addObserver(forName: Notification.Name("com.petos.debug.cat"), object: nil, queue: .main) { [weak self] n in
+            guard let self else { return }
+            if !prefs.catOn { prefs.catOn = true }
+            switch n.object as? String {
+            case "visit":   // Karamel Reçel'i koklamaya gider
+                if let c = dog.catSpot?(), let seg = dog.currentSegment() { _ = dog.visitCat(c, seg: seg) }
+            case "hiss": cat.hiss(at: dog)
+            case "sun": if let seg = cat.currentSegment(), !cat.planSunbath(from: seg) { cat.say("Pencere yok 😿") }
+            case "near": if let seg = cat.currentSegment(), !cat.goToDog(seg) { cat.say("Karamel uzakta") }
+            case "sleep": cat.state = .sleeping; cat.timer = 60
+            case "pet": cat.pet()
+            case "poke": cat.poke()
+            case "hungry": cat.needs.hunger = 0.9; cat.bowlCooldown = 0; cat.state = .idle; cat.timer = 0
+            case "bed": if let seg = cat.currentSegment(), !cat.go(.bed(.own), from: seg) { cat.say("Minder yok 😿") }
+            case "steal": if let seg = cat.currentSegment(), !cat.go(.bed(.dog), from: seg) { cat.say("Yatak uzakta 😼") }
+            case "brush": cat.startBrush()
+            case "treat": cat.giveTreat()
+            default: cat.spawn(near: dog.x)
+            }
+        }
         #endif
 
         startTimer(hz: 60)
@@ -282,10 +360,128 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     func applicationWillTerminate(_ notification: Notification) {
         if hidden { dog.needs.catchUp(elapsed: CACurrentMediaTime() - hiddenAt) }
         dog.needs.save(to: .standard)
+        cat.needs.save(to: .standard)
         dog.learning.save(to: .standard)
         dog.diary.save(to: .standard)
         dog.treasures.save(to: .standard)
         badges.save(to: .standard)
+    }
+
+    // MARK: - Reçel'in eşyaları
+
+    /// Minder, mama kabı ve Reçel'in onlarla, Karamel'in yatağıyla ve lazerle bağlantıları
+    private func setUpCatHome() {
+        cat.needs = CatNeeds.load(from: .standard)
+        CatArt.collar = prefs.catCollar
+        catBed = CatThingController(kind: .bed, defaultOrigin: CatThingController.defaultBedOrigin)
+        catBowl = CatThingController(kind: .bowl) { [unowned self] in
+            CatThingController.origin(nextTo: catBed.panel.frame, width: CatBowlArt.size.width)
+        }
+        catBed.suppressed = !prefs.catOn
+        catBowl.suppressed = !prefs.catOn
+        let ph = { [unowned self] in world.primaryHeight }
+        cat.bedRect = { [weak self] in
+            guard let self, catBed.shown else { return nil }
+            return catBed.rectCG(primaryHeight: ph())
+        }
+        cat.dogBedRect = { [weak self] in
+            guard let self, bed.visible, !bed.suppressed, dog.state != .inBed else { return nil }
+            return bed.rectCG(primaryHeight: ph())
+        }
+        cat.bowlRect = { [weak self] in
+            guard let self, catBowl.shown else { return nil }
+            return catBowl.rectCG(primaryHeight: ph())
+        }
+        cat.bowlFood = { [weak self] in self?.catBowl.food ?? 0 }
+        cat.eatFood = { [weak self] in if let b = self?.catBowl { b.food = max(0, b.food - 1) } }
+        cat.onBedChange = { [weak self] in self?.updateBedOccupancy() }
+        cat.onDiary = { [weak self] kp in self?.dog.diary.add(kp) }
+        cat.laserPoint = { [weak self] in
+            guard let self, dog.laserOn, !hidden else { return nil }
+            return dog.laserPoint
+        }
+        cat.onLaserPounce = { [weak self] d in self?.dog.laserDodged(d) }
+        catBowl.onFill = { [weak self] in self?.cat.bowlFilled() }
+        dog.catInBed = { [weak self] in self?.cat.inBed == .dog }
+        dog.onClaimBed = { [weak self] in self?.cat.dogClaimsBed() }
+        // minderdeyken minderin ön kenarı, yerken kabın önü Reçel'in önüne çizilir
+        catCtl.view.overlay = { [unowned self] in
+            let me = catCtl.panel.frame
+            func local(_ f: NSRect) -> NSRect { NSRect(x: f.minX - me.minX, y: f.minY - me.minY, width: f.width, height: f.height) }
+            switch cat.inBed {
+            case .own: return [(CatBedArt.front, local(catBed.panel.frame))]
+            case .dog: return [(BedArt.front, local(bed.panel.frame))]
+            case nil: break
+            }
+            if cat.state == .eating, !cat.eatingTreat, catBowl.shown { return [(CatBowlArt.front, local(catBowl.panel.frame))] }
+            return []
+        }
+    }
+
+    /// Yatakların ön kenarını kim çizecek (içinde biri varsa onun penceresi)
+    func updateBedOccupancy() {
+        bed?.occupied = dog.state == .inBed || cat.inBed == .dog
+        catBed?.occupied = cat.inBed == .own
+    }
+
+    @objc func toggleCatBed() {
+        if !prefs.catOn { prefs.catOn = true }
+        catBed.visible.toggle()
+        if !catBed.visible, cat.inBed == .own { cat.leaveBed(hop: false) }
+    }
+
+    @objc func toggleCatBowl() {
+        if !prefs.catOn { prefs.catOn = true }
+        catBowl.visible.toggle()
+        if !catBowl.visible, cat.state == .eating, !cat.eatingTreat { cat.stopEating() }
+    }
+
+    @objc func fillCatBowl() {
+        if !prefs.catOn { prefs.catOn = true }
+        if !catBowl.visible { toggleCatBowl() }
+        catBowl.fill()
+    }
+
+    @objc func resetCatPlaces() {
+        if cat.inBed == .own { cat.leaveBed(hop: false) }
+        if cat.state == .eating, !cat.eatingTreat { cat.stopEating() }
+        catBed.move(to: CatThingController.defaultBedOrigin())
+        catBowl.move(to: CatThingController.origin(nextTo: catBed.panel.frame, width: CatBowlArt.size.width))
+        if !catBed.visible { toggleCatBed() }
+        if !catBowl.visible { toggleCatBowl() }
+    }
+
+    @objc func catTreat() {
+        if !prefs.catOn { prefs.catOn = true; return }
+        cat.giveTreat()
+    }
+
+    @objc func catBrush() {
+        if !prefs.catOn { prefs.catOn = true; return }
+        cat.startBrush()
+    }
+
+    @objc func setCatCollar(_ sender: NSMenuItem) {
+        prefs.catCollar = sender.tag < 0 ? nil : WearColor.allCases[sender.tag]
+        if prefs.catCollar != nil, prefs.catOn, cat.state != .held {
+            cat.say(["Mrr… yakışmış mı? 😼", "Çıngır çıngır 🔔", "Şıkım 😺"].randomElement()!, for: 2)
+        }
+    }
+
+    private func catCollarMenu() -> NSMenu {
+        let m = NSMenu()
+        let none = m.addItem(withTitle: "Tasmasız", action: #selector(setCatCollar(_:)), keyEquivalent: "")
+        none.target = self
+        none.tag = -1
+        none.state = prefs.catCollar == nil ? .on : .off
+        m.addItem(.separator())
+        for (i, c) in WearColor.allCases.enumerated() {
+            let it = m.addItem(withTitle: "\(c.swatch) \(c.label) çıngıraklı tasma", action: #selector(setCatCollar(_:)), keyEquivalent: "")
+            it.target = self
+            it.tag = i
+            it.state = prefs.catCollar == c ? .on : .off
+        }
+        return m
     }
 
     // MARK: - Menü
@@ -295,86 +491,141 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         statusItem.button?.title = "🐶"
         let menu = NSMenu()
         menu.delegate = self
-        func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
-            let i = menu.addItem(withTitle: title, action: action, keyEquivalent: key)
-            i.target = self
+        @discardableResult
+        func add(_ m: NSMenu, _ title: String, _ action: Selector?, key: String = "", indent: Int = 0) -> NSMenuItem {
+            let i = m.addItem(withTitle: title, action: action, keyEquivalent: key)
+            if action != nil { i.target = self }
+            i.indentationLevel = indent
             return i
         }
-        // durum
-        fullItem = menu.addItem(withTitle: "", action: nil, keyEquivalent: "")
-        moodItem = menu.addItem(withTitle: "", action: nil, keyEquivalent: "")
-        cleanItem = menu.addItem(withTitle: "", action: nil, keyEquivalent: "")
-        mealItem = menu.addItem(withTitle: "", action: nil, keyEquivalent: "")
-        trickItem = menu.addItem(withTitle: "", action: nil, keyEquivalent: "")
-        birthdayItem = menu.addItem(withTitle: "", action: nil, keyEquivalent: "")
-        birthdayItem.isHidden = true
-        menu.addItem(.separator())
-        guideItem = menu.addItem(withTitle: "✨ Neler yapabilir?", action: nil, keyEquivalent: "")
-        diaryItem = menu.addItem(withTitle: "📔 Günlük", action: nil, keyEquivalent: "")
-        badgeItem = menu.addItem(withTitle: "🏅 Rozetler", action: nil, keyEquivalent: "")
-        treasureItem = menu.addItem(withTitle: "🧺 Hazineler", action: nil, keyEquivalent: "")
-        menu.addItem(.separator())
-        updateItem = item("", #selector(installUpdate))
-        updateItem.isHidden = true
-        callItem = item("", #selector(callDog))
-        putToBedItem = item("", #selector(putToBed))
-        _ = item("Mamayı doldur", #selector(fillBowl))
-        _ = item("🛁 Banyo yaptır", #selector(giveBath))
-        _ = item("🪮 Tüylerini tara", #selector(brushDog))
-        _ = item("📷 Fotoğrafını çek", #selector(takePhoto))
-        treatItem = item("Ödül ver", #selector(giveTreatFromMenu))
-        _ = item("🙈 Saklambaç oyna", #selector(playHideAndSeek))
-        focusItem = menu.addItem(withTitle: "🎯 Odak modu", action: nil, keyEquivalent: "")
-        wardrobeItem = menu.addItem(withTitle: "👕 Dolap", action: nil, keyEquivalent: "")
-        furnitureItem = menu.addItem(withTitle: "🛏 Yatak ve kap", action: nil, keyEquivalent: "")
-        weatherItem = menu.addItem(withTitle: "🌦 Hava durumu", action: nil, keyEquivalent: "")
-
-        let commands = NSMenu()
-        for (i, c) in Command.allCases.enumerated() {
-            let ci = commands.addItem(withTitle: c.title, action: #selector(commandFromMenu(_:)), keyEquivalent: "")
-            ci.target = self
-            ci.tag = i
+        func header(_ m: NSMenu, _ title: String) {
+            m.addItem(withTitle: title, action: nil, keyEquivalent: "").isEnabled = false
         }
-        commands.addItem(.separator())
-        let th = commands.addItem(withTitle: "Numaralar — yapınca ödül ver, öğrensin:", action: nil, keyEquivalent: "")
-        th.isEnabled = false
+        func sub(_ title: String) -> (NSMenuItem, NSMenu) {
+            let m = NSMenu()
+            let i = menu.addItem(withTitle: title, action: nil, keyEquivalent: "")
+            i.submenu = m
+            return (i, m)
+        }
+
+        /// Bölüm başlığı: kalın, tıklanmaz
+        func section(_ title: String) -> NSMenuItem {
+            let i = menu.addItem(withTitle: title, action: nil, keyEquivalent: "")
+            i.isEnabled = false
+            return i
+        }
+        func subIn(_ title: String, indent: Int = 1) -> (NSMenuItem, NSMenu) {
+            let m = NSMenu()
+            let i = add(menu, title, nil, indent: indent)
+            i.submenu = m
+            return (i, m)
+        }
+
+        updateItem = add(menu, "", #selector(installUpdate))
+        updateItem.isHidden = true
+        birthdayItem = add(menu, "", nil)
+        birthdayItem.isHidden = true
+
+        // ── Karamel ──
+        dogMenuItem = section("🐶 Karamel")
+        fullItem = add(menu, "", nil, indent: 1)
+        moodItem = add(menu, "", nil, indent: 1)
+        cleanItem = add(menu, "", nil, indent: 1)
+        mealItem = add(menu, "", nil, indent: 1)
+        trickItem = add(menu, "", nil, indent: 1)
+        callItem = add(menu, "", #selector(callDog), indent: 1)
+        putToBedItem = add(menu, "", #selector(putToBed), indent: 1)
+        treatItem = add(menu, "🍪 Ödül ver", #selector(giveTreatFromMenu), indent: 1)
+
+        let (_, cmdMenu) = subIn("🗣 Komutlar ve numaralar")
+        header(cmdMenu, "Komutlar")
+        for (i, c) in Command.allCases.enumerated() {
+            add(cmdMenu, c.title, #selector(commandFromMenu(_:)), indent: 1).tag = i
+        }
+        cmdMenu.addItem(.separator())
+        header(cmdMenu, "Numaralar — yapınca ödül ver, öğrensin")
         for (i, _) in Trick.shows.enumerated() {
-            let ti = commands.addItem(withTitle: "", action: #selector(trickFromMenu(_:)), keyEquivalent: "")
-            ti.target = self
+            let ti = add(cmdMenu, "", #selector(trickFromMenu(_:)), indent: 1)
             ti.tag = i
-            ti.indentationLevel = 1
             trickItems.append(ti)
         }
-        menu.addItem(withTitle: "Komutlar ve numaralar", action: nil, keyEquivalent: "").submenu = commands
 
-        let toyMenu = NSMenu()
-        toyMenu.autoenablesItems = true
+        let (_, playMenu) = subIn("🎾 Oyna")
         for k in ToyKind.throwable {
-            let ti = toyMenu.addItem(withTitle: "\(k.name) at", action: #selector(throwToyFromMenu(_:)), keyEquivalent: "")
-            ti.target = self
+            let ti = add(playMenu, "\(k.name) at", #selector(throwToyFromMenu(_:)))
             ti.representedObject = k.rawValue
             if k == .ball { throwItem = ti }
         }
-        laserItem = toyMenu.addItem(withTitle: "🔴 Lazer noktası", action: #selector(toggleLaser), keyEquivalent: "")
-        laserItem.target = self
-        toyMenu.addItem(.separator())
-        removeToysItem = toyMenu.addItem(withTitle: "Oyuncakları topla", action: #selector(removeToys), keyEquivalent: "")
-        removeToysItem.target = self
-        menu.addItem(withTitle: "Oyuncaklar", action: nil, keyEquivalent: "").submenu = toyMenu
+        laserItem = add(playMenu, "🔴 Lazer noktası (\(Cat.name) de kovalar)", #selector(toggleLaser))
+        add(playMenu, "🙈 Saklambaç oyna", #selector(playHideAndSeek))
+        add(playMenu, "🪙 Hazine aramaya gönder", #selector(digForTreasure))
+        playMenu.addItem(.separator())
+        removeToysItem = add(playMenu, "Oyuncakları topla", #selector(removeToys))
+
+        let (_, careMenu) = subIn("🛁 Bakım")
+        add(careMenu, "🍖 Mamayı doldur", #selector(fillBowl))
+        add(careMenu, "🛁 Banyo yaptır", #selector(giveBath))
+        add(careMenu, "🪮 Tüylerini tara", #selector(brushDog))
+        careMenu.addItem(.separator())
+        wardrobeItem = add(careMenu, "👕 Dolap", nil)
+        furnitureItem = add(careMenu, "🛏 Yatak ve kap", nil)
+        careMenu.addItem(.separator())
+        bedMenuItem = add(careMenu, "Yatağı göster", #selector(toggleBed))
+        bowlMenuItem = add(careMenu, "Mama kabını göster", #selector(toggleBowl))
+        add(careMenu, "Yatağı ve kabı yerine getir", #selector(resetPlaces))
+        hideItem = add(menu, "", #selector(toggleHidden), indent: 1)
         menu.addItem(.separator())
-        bedMenuItem = item("Yatağı göster", #selector(toggleBed))
-        bowlMenuItem = item("Mama kabını göster", #selector(toggleBowl))
-        _ = item("Yatağı ve kabı yerine getir", #selector(resetPlaces))
+
+        // ── Reçel ──
+        catItem = section("🐱 \(Cat.name)")
+        catFullItem = add(menu, "", nil, indent: 1)
+        catMoodItem = add(menu, "", nil, indent: 1)
+        catFurItem = add(menu, "", nil, indent: 1)
+        catMealItem = add(menu, "", nil, indent: 1)
+        let catCall = add(menu, "📣 \(Cat.name)'i çağır", #selector(callCat), indent: 1)
+        let catTreatItem = add(menu, "🐟 Balık ödülü ver", #selector(catTreat), indent: 1)
+        let (catCareItem, catCare) = subIn("🛁 Bakım")
+        add(catCare, "🍽 Mamasını doldur", #selector(fillCatBowl))
+        add(catCare, "🪮 Tüylerini tara", #selector(catBrush))
+        catCare.addItem(.separator())
+        catCollarItem = add(catCare, "🔔 Tasma", nil)
+        catCare.addItem(.separator())
+        catBedItem = add(catCare, "Minderini göster", #selector(toggleCatBed))
+        catBowlItem = add(catCare, "Mama kabını göster", #selector(toggleCatBowl))
+        add(catCare, "Minderi ve kabı yerine getir", #selector(resetCatPlaces))
+        let (catTipsItem, catTips) = subIn("💡 Nasıl davranır?")
+        for line in ["Okşamak için imleci üstünde gezdir (fazlası pati 😾)", "Tıkla: miyavlar · Sürükle: kucağına al",
+                     "Acıkınca kabına gider, uykusu gelince minderine kıvrılır",
+                     "Pencerelerin üstüne çıkıp güneşlenir ☀️", "Arada bir \(Turkish.genitive(prefs.dogName)) yatağını kapar 😼",
+                     "Lazeri o da kovalar 🔴", "Keyfi kaçarsa huysuzlanır, ilgi ister"] {
+            header(catTips, line)
+        }
+        catOnlyItems = [catFullItem, catMoodItem, catFurItem, catMealItem, catCall, catTreatItem, catCareItem, catTipsItem]
+        catShowItem = add(menu, "", #selector(toggleCat), indent: 1)
         menu.addItem(.separator())
-        hideItem = item("", #selector(toggleHidden))
-        breakMenuItem = item("Mola hatırlatıcısı", #selector(toggleBreak))
-        loginMenuItem = item("Açılışta başlat", #selector(toggleLogin))
-        soundMenuItem = item("Ses", #selector(toggleSound))
-        _ = item("Ayarlar…", #selector(openSettings), key: ",")
+
+        // kayıtlar
+        diaryItem = add(menu, "📔 Günlük", nil)
+        badgeItem = add(menu, "🏅 Rozetler", nil)
+        treasureItem = add(menu, "🧺 Hazineler", nil)
+        add(menu, "📷 Fotoğraf çek", #selector(takePhoto))
         menu.addItem(.separator())
-        menu.addItem(withTitle: "petos \(SystemWatch.version)", action: nil, keyEquivalent: "")
-        if Updater.canUpdate { _ = item("Güncellemeleri denetle…", #selector(checkForUpdates)) }
-        menu.addItem(withTitle: "Çıkış", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        focusItem = add(menu, "🎯 Odak modu", nil)
+        weatherItem = add(menu, "🌦 Hava durumu", nil)
+        guideItem = add(menu, "✨ Neler yapabilir?", nil)
+        menu.addItem(.separator())
+
+        // ayarlar
+        let (_, setMenu) = sub("⚙️ Ayarlar")
+        soundMenuItem = add(setMenu, "Ses", #selector(toggleSound))
+        breakMenuItem = add(setMenu, "Mola hatırlatıcısı", #selector(toggleBreak))
+        loginMenuItem = add(setMenu, "Açılışta başlat", #selector(toggleLogin))
+        setMenu.addItem(.separator())
+        add(setMenu, "Bütün ayarlar…", #selector(openSettings), key: ",")
+        setMenu.addItem(.separator())
+        header(setMenu, "petos \(SystemWatch.version)")
+        if Updater.canUpdate { add(setMenu, "Güncellemeleri denetle…", #selector(checkForUpdates)) }
+        add(menu, "Çıkış", #selector(NSApplication.terminate(_:)), key: "q").target = nil
         statusItem.menu = menu
     }
 
@@ -386,14 +637,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         return true
     }
 
+    /// Bölüm başlığını kalın yaz: "🐶 KARAMEL  ·  uyuyor"
+    private func setSection(_ item: NSMenuItem, _ title: String, _ status: String) {
+        let t = NSMutableAttributedString(string: title, attributes: [
+            .font: NSFont.boldSystemFont(ofSize: NSFont.systemFontSize),
+            .foregroundColor: NSColor.labelColor,
+        ])
+        t.append(NSAttributedString(string: "   \(status)", attributes: [
+            .font: NSFont.menuFont(ofSize: NSFont.smallSystemFontSize),
+            .foregroundColor: NSColor.secondaryLabelColor,
+        ]))
+        item.attributedTitle = t
+    }
+
+    /// "az önce" / "10 dakika önce"
+    private func ago(_ d: Date) -> String {
+        if Date().timeIntervalSince(d) < 60 { return "az önce" }
+        let f = RelativeDateTimeFormatter()
+        f.locale = Locale(identifier: "tr_TR")
+        f.unitsStyle = .full
+        return f.localizedString(for: d, relativeTo: Date())
+    }
+
+    /// Menüde Karamel ne yapıyor
+    private var dogMood: String {
+        switch dog.state {
+        case .sleeping: return "uyuyor 💤"
+        case .inBed: return dog.bedMode == .sleep ? "yatağında uyuyor 💤" : "yatağında dinleniyor"
+        case .eating, .snacking: return "yemek yiyor 🍖"
+        case .walking: return dog.running ? "koşuyor" : "geziniyor"
+        case .petted: return "seviliyor 💕"
+        case .trick, .dancing: return "gösteri yapıyor ✨"
+        case .grooming: return "bakımda 🫧"
+        case .hiding: return "saklanıyor 🙈"
+        case .held, .airborne, .climbing: return "havada!"
+        default: return dog.needs.isHungry ? "acıktı" : "etrafı izliyor"
+        }
+    }
+
     private func updateMenu() {
         guard statusItem != nil else { return }
         let name = prefs.dogName
         let acc = Turkish.accusative(name)
         statusItem.button?.toolTip = "petos — \(name)"
-        callItem.title = "\(acc) çağır"
-        putToBedItem.title = "\(acc) yatağına yatır"
-        hideItem.title = hidden ? "\(acc) göster" : "\(acc) gizle"
+        callItem.title = "📣 \(acc) çağır"
+        putToBedItem.title = "🛏 \(acc) yatağına yatır"
+        hideItem.title = hidden ? "👀 \(acc) göster" : "🙈 \(acc) gizle"
+        setSection(dogMenuItem, "🐶 \(name.uppercased(with: Locale(identifier: "tr_TR")))", hidden ? "gizli" : dogMood)
         bedMenuItem.state = bed.visible ? .on : .off
         bowlMenuItem.state = bowl.visible ? .on : .off
         breakMenuItem.state = prefs.breakReminders ? .on : .off
@@ -417,6 +707,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             trickItems[i].title = "\(t.command)   " + String(repeating: "★", count: l) + String(repeating: "☆", count: Learning.maxLevel - l)
         }
         laserItem.state = dog.laserOn ? .on : .off
+        catShowItem.title = prefs.catOn ? "🙈 \(Cat.name)'i gizle" : "👀 \(Cat.name)'i göster"
+        setSection(catItem, "🐱 \(Cat.name.uppercased(with: Locale(identifier: "tr_TR")))", prefs.catOn ? catMood : "gizli")
+        for i in catOnlyItems { i.isHidden = !prefs.catOn }
+        let cn = cat.needs
+        catFullItem.title = "🐟 Tokluk     \(bar(1 - cn.hunger))" + (cn.isHungry ? "  — acıktı!" : "")
+        catMoodItem.title = "😺 Keyif       \(bar(cn.mood))" + (cn.isGrumpy ? "  — huysuz, ilgi istiyor" : "")
+        catFurItem.title = "✨ Tüyleri     \(bar(1 - cn.mess))" + (cn.messLevel >= 1 ? "  — taranmak istiyor" : "")
+        catMealItem.title = "🕐 Son mama: " + (cn.lastMeal.map(ago) ?? "henüz yok")
+        catBedItem.state = catBed.visible ? .on : .off
+        catBowlItem.state = catBowl.visible ? .on : .off
+        catCollarItem.submenu = catCollarMenu()
         if let r = updater.available {
             updateItem.isHidden = false
             updateItem.title = updater.installing ? "⬇️ Yeni sürüm \(r.version) indiriliyor…" : "⬆️ Yeni sürüm \(r.version) — Yükle"
@@ -435,6 +736,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     private func applyPrefs() {
         dog.name = prefs.dogName
+        applyCatPref()
         dog.dayClock = prefs.dayClock
         barks.enabled = prefs.soundEnabled
         barks.volume = Float(prefs.volume)
@@ -478,7 +780,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         var behavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         if !prefs.hideInFullScreen { behavior.insert(.fullScreenAuxiliary) }
         let sharing: NSWindow.SharingType = prefs.hideFromCapture ? .none : .readOnly
-        for p in [panel, bed.panel, bowl.panel, decor.panel] as [NSWindow] + toyCtls.map(\.panel) {
+        for p in [panel, bed.panel, bowl.panel, decor.panel, catCtl.panel, catBed.panel, catBowl.panel] as [NSWindow] + toyCtls.map(\.panel) {
             if p.collectionBehavior != behavior { p.collectionBehavior = behavior }
             if p.sharingType != sharing { p.sharingType = sharing }
         }
@@ -491,6 +793,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     @objc func callDog() {
         setHidden(false)
         dog.spawn(at: cg(NSEvent.mouseLocation).x)   // imlecin olduğu ekrana, imlecin hizasına
+    }
+
+    @objc func toggleCat() { prefs.catOn.toggle() }
+
+    @objc func callCat() {
+        if !prefs.catOn { prefs.catOn = true; return }   // görünür olunca zaten gelir
+        // kedi çağrılınca hemen gelmez: bazen umursamaz
+        if Double.random(in: 0..<1) < 0.35, cat.platformID != nil {
+            cat.say(["...😼", "Hıh. Sonra gelirim 😼", "Mrr? (umursamaz)"].randomElement()!, for: 2)
+            return
+        }
+        cat.spawn(near: cg(NSEvent.mouseLocation).x - 160)
+    }
+
+    /// Menüde Reçel ne yapıyor
+    private var catMood: String {
+        switch cat.state {
+        case .sleeping: return cat.sunning ? "güneşte uyuyor ☀️" : "uyuyor 💤"
+        case .loafing: return cat.sunning ? "güneşleniyor ☀️" : "dinleniyor"
+        case .grooming: return "yalanıyor"
+        case .petted: return "mırlıyor 💕"
+        case .hissing, .swatting: return "huysuz 😾"
+        case .walking:
+            if cat.goal == .laser { return "lazeri kovalıyor 🔴" }
+            if cat.goal == .bowl { return "mamasına gidiyor 🐟" }
+            if case .bed = cat.goal { return "yatmaya gidiyor" }
+            return "geziniyor"
+        case .airborne, .held: return "havada!"
+        case .eating: return cat.eatingTreat ? "balık yiyor 🐟" : "mama yiyor 🐟"
+        case .brushed: return "taranıyor 🪮"
+        case .inBed: return cat.inBed == .dog ? "\(Turkish.genitive(prefs.dogName)) yatağını kaptı 😼" : "minderinde " + (cat.bedAwake ? "dinleniyor" : "uyuyor 💤")
+        default: return "etrafı izliyor"
+        }
+    }
+
+    private func applyCatPref() {
+        guard catCtl != nil else { return }
+        catBed.suppressed = !prefs.catOn
+        catBowl.suppressed = !prefs.catOn
+        CatArt.collar = prefs.catCollar
+        if prefs.catOn, !catCtl.shown {
+            cat.spawn(near: hidden ? cg(NSEvent.mouseLocation).x : dog.x)
+            catCtl.show()
+            if !hidden { panel.orderFrontRegardless() }
+            if timer == nil { last = CACurrentMediaTime(); startTimer(hz: 60) }
+        } else if !prefs.catOn, catCtl.shown {
+            catCtl.hide()
+            if hidden { stopTimer() }
+        }
     }
 
     @objc func putToBed() {
@@ -682,6 +1033,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         NSApp.activate(ignoringOtherApps: true)
         guard a.runModal() == .alertFirstButtonReturn else { return }
         dog.needs.save(to: .standard)
+        cat.needs.save(to: .standard)
         dog.learning.save(to: .standard)
         dog.diary.save(to: .standard)
         dog.treasures.save(to: .standard)
@@ -706,6 +1058,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     func setHidden(_ h: Bool) {
         guard h != hidden else { return }
         hidden = h
+        cat.dogAway = h
         let now = CACurrentMediaTime()
         bed.suppressed = h
         bowl.suppressed = h
@@ -717,7 +1070,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             hiddenAt = now
             panel.orderOut(nil)
             for c in toyCtls { c.sync() }
-            stopTimer()               // gizliyken hiç çalışmaz
+            // ikisi de gizliyken döngü hiç çalışmaz; Reçel ekrandaysa yalnızca onun için döner
+            if catCtl.shown { startTimer(hz: 15) } else { stopTimer() }
         } else {
             dog.needs.catchUp(elapsed: now - hiddenAt)
             world.refresh()
@@ -742,6 +1096,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
            !world.bounds.insetBy(dx: -10, dy: -10).contains(dog.center) {
             dog.spawn()
         }
+        if cat.state != .held, !world.bounds.insetBy(dx: -10, dy: -10).contains(cat.center) { cat.spawn(near: dog.x) }
         for t in toys where t.exists && !t.carried && !world.bounds.contains(CGPoint(x: t.x, y: t.y)) {
             remove(t)
         }
@@ -750,6 +1105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     @objc func willSleep() {
         dog.needs.save(to: .standard)
+        cat.needs.save(to: .standard)
         dog.diary.save(to: .standard)
         sleptAt = Date()
         if awaySince == nil { awaySince = Date() }
@@ -845,13 +1201,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
                   text: "Ağzında taşır, ona sarılıp yatar,\ngece tilkisini yatağına götürür. Çekiştirilebilir.",
                   action: show { [unowned self] in throwToy(.fox) }),
                 F(emoji: "🔴", title: "Lazer noktası",
-                  text: "Kırmızı noktayı kovalar, üstüne atlar —\nama asla yakalayamaz! Oyuncaklar menüsünden aç / kapat.",
+                  text: "Kırmızı noktayı kovalar, üstüne atlar —\nama asla yakalayamaz! 🐶 menüsü → \(name) → 🎾 Oyna.",
                   action: { [unowned self] in toggleLaser() }),
                 F(emoji: "🙈", title: "Saklambaç",
                   text: "Bir pencerenin ya da ekran kenarının arkasına saklanır,\nyalnızca kuyruğu görünür. Kuyruğuna tıklayıp bul!",
                   action: { [unowned self] in playHideAndSeek() }),
                 F(emoji: "🪙", title: "Hazine avı",
-                  text: "Arada bir yeri koklayıp kazar: eski çorap, deniz kabuğu,\nşanslıysa dinozor fosili! Koleksiyon 🐶 menüsü → Hazineler.",
+                  text: "Arada bir yeri koklayıp kazar: eski çorap, deniz kabuğu,\nşanslıysa dinozor fosili! Koleksiyon: 🐶 menüsü → 🧺 Hazineler.",
                   action: { [unowned self] in digForTreasure() }),
                 F(emoji: "🎵", title: "Müzikle dans",
                   text: "Bilgisayardan müzik çalınca dans eder.\nGörüşmedeyken etmez.",
@@ -862,7 +1218,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
                   text: "Bir numara yaptıktan hemen sonra (10 sn) ödül verirsen\no numarayı öğrenir ve daha sık yapar.",
                   action: show { [unowned self] in giveTreat() }),
                 F(emoji: "🗣", title: "Komutlar",
-                  text: "Otur, Yat, Gel, Bekle — 🐶 menüsü → Komutlar ve numaralar.",
+                  text: "Otur, Yat, Gel, Bekle — 🐶 menüsü → \(name) → 🗣 Komutlar ve numaralar.",
                   action: show { [unowned self] in dog.command(.sit) }),
                 F(emoji: "✋", title: "Gösteri numaraları",
                   text: "Beşlik çak, yuvarlan, ölü taklidi, arka ayaklarına kalk, selam ver.\nİlk başta şaşırabilir; yapınca ödül ver, her seferinde yapsın.\nBeşlikte havadaki patisine tıkla!",
@@ -894,25 +1250,58 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
                   text: "Kamera ya da mikrofon açılınca kenara çekilip sessizce yatar:\nhavlamaz, mola hatırlatmaz. Görüşme bitince kalkar.",
                   action: say("Görüşmedeyken sessizce kenarda beklerim 🤫"), tryIt: false),
             ]),
+            .init(title: "🐱 \(Cat.name)", features: [
+                F(emoji: "🐱", title: "Ev arkadaşı \(Cat.name)",
+                  text: "Uykucu, nazlı bir İran kedisi. Pencerelerin üstünde güneşlenir,\n\(name) üstüne gelirse tıslar, fazla sevilince pati atar.",
+                  action: { [unowned self] in callCat() }),
+                F(emoji: "😺", title: "Tokluk, keyif, tüyler",
+                  text: "Menüde \(Cat.name) bölümünde yazar. Sevmek, balık, taramak keyif verir;\nkeyfi kaçarsa huysuzlanır. Uzun tüyleri zamanla keçeleşir, tarayınca düzelir.",
+                  action: { [unowned self] in catBrush() }),
+                F(emoji: "🐟", title: "Mama kabı ve minder",
+                  text: "Acıkınca kabına gider; boşsa söylenir. Kaba tıklayınca dolar.\nUykusu gelince yuvarlak minderine kıvrılır. İkisi de sürüklenebilir.",
+                  action: { [unowned self] in fillCatBowl() }),
+                F(emoji: "😼", title: "Yatak kapma",
+                  text: "Arada bir \(Turkish.genitive(name)) yatağına kurulur.\n\(name) gelince ya söylenip iner ya da tıslayıp kalır!",
+                  action: { [unowned self] in
+                      if !prefs.catOn { prefs.catOn = true }
+                      setHidden(false)
+                      if !bed.visible { toggleBed() }
+                      if let seg = cat.currentSegment(), cat.go(.bed(.dog), from: seg) { return }
+                      cat.say("Şimdi canım istemiyor 😼", for: 2)
+                  }),
+                F(emoji: "🔴", title: "Lazer avı",
+                  text: "Lazer açılınca \(Cat.name) da kovalar, üstüne atlar.\nBir süre sonra sıkılıp bırakır. 🎾 Oyna → Lazer noktası.",
+                  action: { [unowned self] in toggleLaser() }),
+                F(emoji: "🪮", title: "Tarama ve balık ödülü",
+                  text: "Uzun tüylerini tara: tüyler uçuşur, mırlar.\nBalık ödülüne bayılır. 🐶 menüsünde \(Cat.name) bölümü.",
+                  action: { [unowned self] in catBrush() }),
+                F(emoji: "🔔", title: "Çıngıraklı tasma",
+                  text: "Altı renkten biri ya da tasmasız.\n🐶 menüsü → \(Cat.name) → 🛁 Bakım → Tasma.",
+                  action: { [unowned self] in
+                      if !prefs.catOn { prefs.catOn = true }
+                      if prefs.catCollar == nil { prefs.catCollar = .pink }
+                      cat.say("Çıngır çıngır 🔔", for: 2)
+                  }),
+            ]),
             .init(title: "Diğer", features: [
                 F(emoji: "📷", title: "Fotoğraf",
                   text: "\(Turkish.genitive(name)) o anki hâlini kaydeder (Resimler › petos)\nve panoya kopyalar: mesaja yapıştırabilirsin.",
                   action: { [unowned self] in takePhoto() }),
                 F(emoji: "🏅", title: "Rozetler",
-                  text: "İlk ödül, yüz oyun, 7 gün üst üste mola, saklambaç dedektifi…\nYeni rozet kazanınca \(name) haber verir. 🐶 menüsü → Rozetler.",
+                  text: "İlk ödül, yüz oyun, 7 gün üst üste mola, saklambaç dedektifi…\nYeni rozet kazanınca \(name) haber verir. 🐶 menüsü → 🏅 Rozetler.",
                   action: say("Rozetlerim 🐶 menüsünde! 🏅"), tryIt: false),
                 F(emoji: "📔", title: "Günlük",
-                  text: "Gün içinde neler yaptığınızı yazar: oyun, mama, uyku, mola…\n🐶 menüsü → Günlük. Son iki hafta saklanır.",
+                  text: "Gün içinde neler yaptığınızı yazar: oyun, mama, uyku, mola…\n🐶 menüsü → 📔 Günlük. Son iki hafta saklanır.",
                   action: show { [unowned self] in
                       dog.say(Diary.note(dog.diary.log(), hour: Calendar.current.component(.hour, from: Date()),
                                          hungry: dog.needs.isHungry), for: 4)
                       dog.onBark?(.small)
                   }),
                 F(emoji: "👕", title: "Dolap",
-                  text: "Kazak, tişört, yağmurluk, pelerin; tasma, bandana, papyon, gözlük.\n🐶 menüsü → Dolap. Fotoğraflarda da görünür.",
+                  text: "Kazak, tişört, yağmurluk, pelerin; tasma, bandana, papyon, gözlük.\n🐶 menüsü → \(name) → 🛁 Bakım → Dolap. Fotoğraflarda da görünür.",
                   action: { [unowned self] in openSettings() }),
                 F(emoji: "🛏", title: "Yatak ve kap",
-                  text: "Yatağın ve kabın rengi, minder deseni (puantiyeli, çizgili, kemikli),\nyatağına adı yazılır. 🐶 menüsü → Yatak ve kap.",
+                  text: "Yatağın ve kabın rengi, minder deseni (puantiyeli, çizgili, kemikli),\nyatağına adı yazılır. 🐶 menüsü → \(name) → 🛁 Bakım → Yatak ve kap.",
                   action: { [unowned self] in openSettings() }),
                 F(emoji: "🌦", title: "Hava durumu",
                   text: "Şehrini seç: yağmurda yağmurluk, karda kazak giyer,\nsıcakta dili dışarıda soluyor, gök gürleyince yatağına kaçar.",
@@ -1352,7 +1741,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     @objc func toggleLaser() {
         setHidden(false)
-        if dog.laserOn { dog.stopLaser() } else { dog.startLaser() }
+        if dog.laserOn { dog.stopLaser() } else { dog.startLaser(); if dog.laserOn, catCtl.shown { cat.laserStarted() } }
         updateMenu()
     }
 
@@ -1364,7 +1753,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let bedR = dog.state == .inBed && bed.visible ? bed.rectCG(primaryHeight: ph) : nil
         let bowlR = dog.state == .eating && bowl.visible
             ? (bowl.rectCG(primaryHeight: ph), BowlArt.image(bowl.food)) : nil
-        let img = Photo.render(dog: dog, name: prefs.dogName, bed: bedR, bowl: bowlR, decor: decor.kind, snow: snow.shown)
+        var catShot: Photo.CatShot?
+        if catCtl.shown, cat.state != .held, Photo.catInFrame(cat, dog: dog) {
+            var shot = Photo.CatShot(cat: cat)
+            switch cat.inBed {
+            case .own:
+                let r = catBed.rectCG(primaryHeight: ph)
+                shot.back = [(r, CatBedArt.back)]; shot.front = [(r, CatBedArt.front)]
+            case .dog:
+                let r = bed.rectCG(primaryHeight: ph)
+                shot.back = [(r, BedArt.back)]; shot.front = [(r, BedArt.front)]
+            case nil:
+                if cat.state == .eating, !cat.eatingTreat, catBowl.shown {
+                    let r = catBowl.rectCG(primaryHeight: ph)
+                    shot.back = [(r, CatBowlArt.image(catBowl.food))]; shot.front = [(r, CatBowlArt.front)]
+                }
+            }
+            catShot = shot
+        }
+        let img = Photo.render(dog: dog, name: prefs.dogName, bed: bedR, bowl: bowlR, cat: catShot,
+                               decor: decor.kind, snow: snow.shown)
         do {
             let url = try Photo.save(img, name: prefs.dogName)
             dog.diary.add(\.photos)
@@ -1491,15 +1899,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         last = now
         let mouse = cg(NSEvent.mouseLocation)
         let buttons = NSEvent.pressedMouseButtons != 0
+        if hidden {
+            // Karamel gizli: yalnızca Reçel
+            guard catCtl.shown else { stopTimer(); return }
+            worldClock += dt
+            let onWindow = cat.platformID.map { !World.isGround($0) } ?? (cat.inBed == nil)
+            if worldClock >= (onWindow || cat.isLively ? 0.1 : 0.5) { worldClock = 0; world.refresh() }
+            cat.trackMouse(mouse, buttons: buttons, dt: dt)
+            cat.update(dt)
+            CatArt.mess = cat.needs.messLevel
+            catCtl.sync(mouse: mouse)
+            let lively = cat.isLively || catCtl.view.dragging || buttons || cat.hitBox.insetBy(dx: -20, dy: -20).contains(mouse)
+            startTimerIfRateChanged(lively ? 60 : 15)
+            return
+        }
 
         // Akıcı animasyon gerekmiyorsa (uyuyor, oturuyor, yatakta) döngü yavaşlar: pil tasarrufu
         let toyMoving = toys.contains { $0.isMoving }
-        if dog.isLively || toyMoving || view.dragging || view.tugDrag || buttons || dog.cursorNear(mouse) { lastLively = now }
+        let catLively = catCtl.shown && (cat.isLively || catCtl.view.dragging || cat.hitBox.insetBy(dx: -20, dy: -20).contains(mouse))
+        if dog.isLively || toyMoving || view.dragging || view.tugDrag || buttons || dog.cursorNear(mouse) || catLively { lastLively = now }
         let lively = now - lastLively < 1.0
 
         // Pencere listesi: köpek ya da top bir pencerenin üstündeyse sık, değilse seyrek okunur
         let onWindow = dog.platformID.map { !World.isGround($0) } ?? (dog.state == .airborne || dog.state == .climbing)
         let ballOnWindow = toys.contains { $0.onWindow && !$0.buried }
+            || (catCtl.shown && (cat.platformID.map { !World.isGround($0) } ?? (cat.inBed == nil)))
         worldClock += dt
         if worldClock >= (lively || onWindow || ballOnWindow ? 0.1 : 0.5) {
             worldClock = 0
@@ -1513,6 +1937,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         if saveClock >= 30 {
             saveClock = 0
             dog.needs.save(to: .standard)
+            cat.needs.save(to: .standard)
             dog.diary.save(to: .standard)
             dog.treasures.save(to: .standard)
         }
@@ -1521,6 +1946,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         dog.trackMouse(mouse, buttons: buttons, dt: dt)
         for t in toys { t.update(dt) }
         dog.update(dt)
+        if catCtl.shown {
+            cat.trackMouse(mouse, buttons: buttons, dt: dt)
+            cat.update(dt)
+            CatArt.mess = cat.needs.messLevel
+            catCtl.sync(mouse: mouse)
+        }
         for c in toyCtls { c.sync() }
         if decor.shown { decor.place(nextTo: bed.panel.frame) }
         if dog.laserOn {
@@ -1548,7 +1979,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         if panel.ignoresMouseEvents != ignore { panel.ignoresMouseEvents = ignore }
 
         view.redrawIfNeeded()
-        if !hidden { startTimerIfRateChanged(lively ? 60 : 15) }
+        startTimerIfRateChanged(lively ? 60 : 15)
     }
 
     private func startTimerIfRateChanged(_ hz: Double) {

@@ -29,7 +29,7 @@ extension Dog {
             setGoal(.bowl)
             return
         }
-        if isNight, bedRect?() != nil, Double.random(in: 0..<1) < 0.9 {
+        if isNight, bedRect?() != nil, catInBed?() != true || clock > catBedUntil, Double.random(in: 0..<1) < 0.9 {
             // yatmadan önce tilkisini almaya gider
             if let fox = toy(.fox), fox.available, carriedToy == nil, Double.random(in: 0..<1) < 0.8 {
                 say(["Tilkim nerede?", "Tilkimi alayım..."].randomElement()!)
@@ -73,6 +73,11 @@ extension Dog {
         // arada bir yeri koklayıp hazine arar
         if !isNight, carriedToy == nil, clock - lastTreasure > Dog.treasureCooldown, Double.random(in: 0..<1) < 0.012,
            startTreasureDig() {
+            return
+        }
+
+        // arada bir Reçel'i koklamaya gider (Reçel dinleniyorsa pek hoşlanmaz)
+        if !isNight, carriedToy == nil, let c = catSpot?(), Double.random(in: 0..<1) < 0.04, visitCat(c, seg: seg) {
             return
         }
 

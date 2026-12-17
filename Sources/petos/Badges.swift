@@ -45,6 +45,9 @@ enum BadgeBook {
         Badge(id: "treasure8", emoji: "🧺", title: "Koleksiyoncu", how: "8 farklı hazine bulsun", goal: 8, value: count(\.newTreasures)),
         Badge(id: "treasureAll", emoji: "🏴\u{200D}☠️", title: "Define ustası", how: "Bütün hazineleri bulsun", goal: TreasureBook.all.count, value: count(\.newTreasures)),
         Badge(id: "meeting5", emoji: "🤫", title: "Uslu köpek", how: "5 görüşmende sessizce beklesin", goal: 5, value: count(\.meetings)),
+        Badge(id: "catPets10", emoji: "🐱", title: "Kedi dostu", how: "\(Cat.name)'i 10 kez sev", goal: 10, value: count(\.catPets)),
+        Badge(id: "catBrush5", emoji: "✨", title: "İpek tüyler", how: "\(Cat.name)'i 5 kez tara", goal: 5, value: count(\.catBrushes)),
+        Badge(id: "catMeals20", emoji: "🐟", title: "Kedi aşçısı", how: "\(Cat.name) 20 öğün mama yesin", goal: 20, value: count(\.catMeals)),
     ]
 }
 

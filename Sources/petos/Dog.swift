@@ -185,6 +185,14 @@ final class Dog {
     var carriedToy: Toy? { toys.first { $0.carried } }
     /// Fare imleci (CG)
     var cursor: () -> CGPoint = { .zero }
+    /// Reçel nerede (gizliyse nil)
+    var catSpot: (() -> CatSpot?)?
+    /// Reçel Karamel'in yatağında mı
+    var catInBed: (() -> Bool)?
+    /// Karamel yatağına gelip Reçel'i orada buldu
+    var onClaimBed: (() -> Void)?
+    /// Reçel yatağını kaptı: o zamana kadar yatağa gitmeyi denemez
+    var catBedUntil = -100.0
 
     // MARK: İç durum (diğer Dog dosyaları da kullanır)
 

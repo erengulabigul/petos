@@ -139,6 +139,7 @@ struct SettingsView: View {
                 }
             }
             Section("Eğlence") {
+                Toggle("\(Cat.name) (İran kedisi) de ekranda olsun", isOn: $prefs.catOn)
                 Toggle("Müzik çalınca dans etsin", isOn: $prefs.danceToMusic)
                 Picker("Mevsim süsleri", selection: $prefs.holidayMode) {
                     ForEach(HolidayMode.allCases) { Text($0.label).tag($0) }

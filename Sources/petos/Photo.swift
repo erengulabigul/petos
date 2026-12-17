@@ -7,8 +7,20 @@ enum Photo {
     static let zoom: CGFloat = 2
 
     /// bed / bowl: Karamel yataktaysa ya da yemek yiyorsa onların ekrandaki yeri (CG) ve görüntüleri
+    /// Fotoğrafa girecek Reçel: kendisi, arkasında ve önünde çizilecek eşyaları (CG yer, görüntü)
+    struct CatShot {
+        var cat: Cat
+        var back: [(CGRect, NSImage)] = []
+        var front: [(CGRect, NSImage)] = []
+    }
+
+    /// Reçel Karamel'e bu kadar yakınsa fotoğrafa girer
+    static func catInFrame(_ cat: Cat, dog: Dog) -> Bool {
+        abs(cat.x - dog.x) < 130 && abs(cat.y - dog.y) < 70
+    }
+
     static func render(dog: Dog, name: String, bed: CGRect? = nil, bowl: (CGRect, NSImage)? = nil,
-                       decor: DecorKind? = nil, snow: Bool = false, date: Date = Date()) -> NSImage {
+                       cat: CatShot? = nil, decor: DecorKind? = nil, snow: Bool = false, date: Date = Date()) -> NSImage {
         let W = size.width, H = size.height
         let img = NSImage(size: NSSize(width: W * zoom, height: H * zoom))
         img.lockFocus()
@@ -61,6 +73,24 @@ enum Photo {
         if let bed { BedArt.back.draw(in: localRect(bed)) }
         if let (r, back) = bowl { back.draw(in: localRect(r)) }
 
+        // Reçel (balonsuz, Karamel'in arkasında)
+        if let shot = cat {
+            for (r, i) in shot.back { i.draw(in: localRect(r)) }
+            let c = shot.cat
+            let speech = c.speech
+            c.speech = nil
+            let v = CatView(frame: NSRect(origin: .zero, size: CatController.size))
+            v.cat = c
+            let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds)!
+            v.cacheDisplay(in: v.bounds, to: rep)
+            c.speech = speech
+            let ci = NSImage(size: v.bounds.size)
+            ci.addRepresentation(rep)
+            let p = local(c.center)
+            ci.draw(in: NSRect(x: p.x - v.bounds.width / 2, y: p.y - v.bounds.height / 2, width: v.bounds.width, height: v.bounds.height))
+            for (r, i) in shot.front { i.draw(in: localRect(r)) }
+        }
+
         // Karamel (balonsuz)
         let speech = dog.speech
         dog.speech = nil
@@ -85,7 +115,7 @@ enum Photo {
         let f = DateFormatter()
         f.locale = Locale(identifier: "tr_TR")
         f.dateFormat = "d MMMM yyyy"
-        let title = NSAttributedString(string: "\(name) 🐾", attributes: [
+        let title = NSAttributedString(string: cat == nil ? "\(name) 🐾" : "\(name) ve \(Cat.name) 🐾", attributes: [
             .font: NSFont.systemFont(ofSize: 17, weight: .bold),
             .foregroundColor: NSColor(srgbRed: 0.24, green: 0.13, blue: 0.06, alpha: 1),
         ])

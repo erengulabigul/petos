@@ -10,9 +10,9 @@ macOS için küçük bir masaüstü hayvanı. Karamel pencerelerin üstünde gez
 - **Pencere kenarı:** Pencerenin üstündeyken bazen kenarından sarkar. Üstünde durduğu pencere kapanınca ürküp zıplar.
 - **Oyuncaklar:** Top (kovalar, havada yakalar, getirir), kemik (kemirir, toprağa gömer, sonra hatırlayıp çıkarır), halat (ağzındayken fareyle tutup çekiştirirsin) ve peluş tilki (ağzında taşır, sarılıp yatar, gece yatağına götürür; o da çekiştirilebilir). İmleci yanında hızlıca sallarsan kovalar.
 - **Komutlar ve ödül:** Otur, Yat, Gel, Bekle. Bir numaradan hemen sonra ödül verirsen o numarayı öğrenir ve daha sık yapar.
-- **Gösteri numaraları:** Beşlik çak, yuvarlan, ölü taklidi, arka ayaklarına kalk, selam ver (🐶 menüsü → Komutlar ve numaralar). Bilmediği numarada ilk başta şaşırabilir; yapınca ödül verdikçe öğrenir, sonunda her seferinde yapar, iyi öğrendiklerini kendiliğinden de gösterir. Beşlikte havadaki patisine tıklarsın.
+- **Gösteri numaraları:** Beşlik çak, yuvarlan, ölü taklidi, arka ayaklarına kalk, selam ver (🐶 menüsü → Karamel → 🗣 Komutlar ve numaralar). Bilmediği numarada ilk başta şaşırabilir; yapınca ödül verdikçe öğrenir, sonunda her seferinde yapar, iyi öğrendiklerini kendiliğinden de gösterir. Beşlikte havadaki patisine tıklarsın.
 - **Hazine avı:** Arada bir yeri koklayıp kazar; eski çorap, deniz kabuğu, lastik ördek, şanslıysa altın para ya da dinozor fosili çıkar. 16 hazinelik koleksiyon menüdeki 🧺 Hazineler'de; oradan aramaya da gönderilebilir.
-- **Durum:** Menüde tokluk, keyif, son mama zamanı ve en iyi öğrendiği numara görünür.
+- **Durum:** Menüde Karamel'in bölümünde tokluk, keyif, temizlik, son mama zamanı ve en iyi öğrendiği numara; Reçel'in bölümünde tokluk, keyif ve tüyleri görünür.
 - **Neler yapabilir?:** Menüdeki ✨ bölümünde her özellik kısa açıklamasıyla yazar; tıklayınca Karamel gösterir ya da anlatır.
 - **Hoş geldin:** Ekran kilidini açınca ya da uzun bir aradan sonra koşup karşılar; ne kadar uzun yoksan o kadar sevinir.
 - **Müzikle dans:** Başka bir uygulama müzik çalınca dans eder (görüşmedeyken etmez).
@@ -24,7 +24,7 @@ macOS için küçük bir masaüstü hayvanı. Karamel pencerelerin üstünde gez
 - **Saklambaç:** Bir pencerenin ya da ekran kenarının arkasına saklanır, yalnızca kuyruğu görünür. Kuyruğuna tıklayınca bulunur; bulamazsan bir süre sonra "Buradayım!" diye çıkar. Arada bir kendisi de oynamak ister.
 - **Odak modu:** Menüden 15 / 25 / 50 dakika. Karamel yatağında sessizce uyur, bildirimlerde havlamaz, mola hatırlatmaz; süre bitince uyanıp mola ister. Kalan süre menü çubuğunda görünür.
 - **Banyo ve tarama:** Kazdıkça ve zamanla tozlanır, üstünde lekeler belirir. Banyoda köpüklenir, silkelenip damlalar saçar, mis gibi olur; tarayınca da biraz temizlenir. Temizlik menüde yazar.
-- **Rozetler:** İlk ödül, yüz oyun, 7 gün üst üste mola, saklambaç dedektifi, hazine avcısı gibi 28 rozet. Yeni rozet kazanınca Karamel haber verir; menüdeki 🏅 Rozetler'de kazanılanlar tarihleriyle, kilitliler nasıl kazanılacağıyla yazar.
+- **Rozetler:** İlk ödül, yüz oyun, 7 gün üst üste mola, saklambaç dedektifi, hazine avcısı gibi 31 rozet. Yeni rozet kazanınca Karamel haber verir; menüdeki 🏅 Rozetler'de kazanılanlar tarihleriyle, kilitliler nasıl kazanılacağıyla yazar.
 - **Yatak ve kap:** Yatağın ve mama kabının rengi, minder deseni (düz, puantiyeli, çizgili, kemikli), kabın resmi (kemik, pati, kalp) seçilebilir; yatağın önüne Karamel'in adı yazılır.
 - **Günlük:** Menüdeki 📔 Günlük'te o gün neler yaptığınız yazar (oyun, mama, ödül, okşanma, uyku, numaralar, dans, karşılama, mola, fotoğraf) ve Karamel'in kısa bir notu. Son iki hafta saklanır.
 - **Güncelleme:** Yeni sürüm çıkınca menüde görünür, tek tıkla kurulup yeniden açılır.
@@ -36,6 +36,7 @@ macOS için küçük bir masaüstü hayvanı. Karamel pencerelerin üstünde gez
 - **Toplantı modu:** Kamera ya da mikrofon açılınca kenara (ya da yatağına) çekilip sessizce yatar: havlamaz, bildirime ve müziğe tepki vermez, mola hatırlatmaz. Menü çubuğunda 🐶 🤫 görünür; görüşme bitince gerinip kalkar.
 - **Hava durumu:** Şehrini seçersen gerçek havaya göre davranır: yağmurda yağmurluk, karda ve soğukta kazak giyer; masaüstüne yağmur ya da kar yağar; sıcakta dili dışarıda soluyor, gök gürleyince yatağına kaçar. Varsayılan olarak kapalı.
 - **Çoklu ekran:** Bütün ekranlarda gezebilir. Ekran çıkarılınca eşyaları görünür bir yere taşınır.
+- **Reçel (İran kedisi):** Karamel'in uykucu, nazlı ve biraz huysuz ev arkadaşı. Pencerelerin üstüne çıkıp güneşlenir, kendini yalar, Karamel'in yanına kıvrılır; dinlenirken Karamel üstüne gelirse tıslar, gerekirse pati atar. Okşanınca mırlar, fazlası "Yeter! 😾". Kendi yuvarlak minderi ve balık resimli mama kabı var: acıkınca kabına gider (boşsa söylenir), uykusu gelince minderine kıvrılır, arada bir Karamel'in yatağına kurulur. Lazeri o da kovalar; taranmayı ve balık ödülünü sever; çıngıraklı tasma takılabilir. Kendi tokluk, keyif ve tüy bakımı göstergeleri var: sevmek, balık ve taramak keyif verir, keyfi kaçınca huysuzlanıp ilgi ister; uzun tüyleri zamanla keçeleşir (görünüşüne de yansır), tarayınca düzelir. Yakınındaysa fotoğrafa da girer. Menüde Karamel'in ve Reçel'in ayrı bölümleri vardır; ikisi ayrı ayrı gizlenip gösterilebilir.
 - **Gizlilik:** Tam ekran uygulamalarda görünmez. İstersen ekran paylaşımında da gizlenir. Tek kısayolla gizlenip gösterilebilir.
 
 Kullanım ayrıntıları için [dist/BENI-OKU.txt](dist/BENI-OKU.txt) dosyasına bak.
@@ -101,8 +102,10 @@ Sürüm numarası `VERSION` dosyasından okunur. Derleme numarası commit sayıs
   `com.petos.debug.trick` (object: `"0"` beşlik, `"1"` yuvarlan, `"2"` ölü taklidi, `"3"` arka ayaklar, `"4"` selam) numara ister,
   `com.petos.debug.treasure` hazine aratır, `com.petos.debug.meeting` (object: `"0"` bitirir) toplantı modunu,
   `com.petos.debug.weather` (object: WMO kodu, `"hot"`, `"cold"`, `"off"`) hava durumunu dener.
+  `com.petos.debug.cat` (object: `"visit"`, `"hiss"`, `"sun"`, `"near"`, `"sleep"`, `"pet"`, `"poke"`, `"hungry"`, `"bed"`, `"steal"`,
+  `"brush"`, `"treat"`; boş: yeniden düşür) Reçel'i dener, `com.petos.debug.menu` menüyü günlüğe yazar, `com.petos.debug.snap` (object: dosya yolu) pencereleri PNG'ye yazar.
   Bu tetikleyiciler yayın (release) sürümünde yoktur.
-- `PETOS_PREVIEW_DIR=/tmp/petos-onizleme swift test --filter PreviewTests` çizimlerin önizlemelerini üretir (`scenes.png`, `hats.png`, `wardrobe.png`, `decor.png`, `dance.png`, `photo.png`, `photo-birthday.png`, `menu.png`).
+- `PETOS_PREVIEW_DIR=/tmp/petos-onizleme swift test --filter PreviewTests` çizimlerin önizlemelerini üretir (`scenes.png`, `hats.png`, `wardrobe.png`, `decor.png`, `dance.png`, `photo.png`, `photo-birthday.png`, `menu.png`, `cat.png`, `cat-walk.gif`, `cat-home.png`, `cat-collar.png`).
 
 ## Kod yapısı
 
@@ -134,6 +137,9 @@ Sürüm numarası `VERSION` dosyasından okunur. Derleme numarası commit sayıs
 | `Bark.swift` | Sentezlenen köpek sesleri (formant sentezi) |
 | `Toy.swift`, `ToyArt.swift` | Oyuncakların fiziği, pencereleri ve pixel-art çizimleri |
 | `Bed.swift`, `Bowl.swift` | Yatak, mama kabı (renk ve desene göre çizilir) |
+| `Cat.swift`, `CatCare.swift` | Reçel: durumu, kararları, tıslama, sevilme, fizik; mama, minder, yatak kapma, lazer, tarama, ödül |
+| `CatArt.swift`, `CatView.swift` | Reçel'in iskelet tabanlı çizimi (uzun tüy, tasma) ve penceresi |
+| `CatHome.swift`, `DogCat.swift` | Reçel'in minderi ve mama kabı; Karamel'in Reçel'e tepkileri |
 | `Updater.swift` | GitHub'daki son sürümü denetleme, indirip kurma |
 | `HotKey.swift`, `SystemWatch.swift` | Genel kısayollar; mikrofon / kamera kullanımı ve sürüm bilgisi |
 | `tools/IconGen.swift` | Uygulama ikonunu sprite'tan üretir |

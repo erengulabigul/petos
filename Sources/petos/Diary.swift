@@ -27,6 +27,12 @@ struct DayLog: Codable, Equatable {
     var treasures = 0   // kazıp bulduğu hazineler
     var newTreasures = 0   // ilk kez bulduğu hazineler (toplamı = koleksiyondaki çeşit)
     var meetings = 0    // görüşmede sessizce bekledi
+    var catHisses = 0   // Reçel tısladı
+    var catPets = 0     // Reçel sevildi
+    var catMeals = 0    // Reçel mama yedi
+    var catBrushes = 0  // Reçel tarandı
+    var catTreats = 0   // Reçel'e balık ödülü
+    var catBedSteals = 0   // Reçel Karamel'in yatağına kuruldu
 
     var isEmpty: Bool { self == DayLog() || (self == DayLog(sleep: sleep) && sleep < 60) }
 
@@ -38,6 +44,8 @@ struct DayLog: Codable, Equatable {
         ("found", \.found), ("hides", \.hides), ("baths", \.baths), ("brushes", \.brushes),
         ("dressups", \.dressups), ("parties", \.parties), ("shows", \.shows), ("highFives", \.highFives),
         ("treasures", \.treasures), ("newTreasures", \.newTreasures), ("meetings", \.meetings),
+        ("catHisses", \.catHisses), ("catPets", \.catPets), ("catMeals", \.catMeals),
+        ("catBrushes", \.catBrushes), ("catTreats", \.catTreats), ("catBedSteals", \.catBedSteals),
     ]
 
     static func + (a: DayLog, b: DayLog) -> DayLog {
@@ -154,6 +162,12 @@ struct Diary: Equatable {
         if l.highFives > 0 { out.append("✋ \(l.highFives) kez beşlik çaktık") }
         if l.treasures > 0 { out.append("🪙 kazıp \(l.treasures) hazine buldum") }
         if l.meetings > 0 { out.append("🤫 \(l.meetings) görüşmende sessizce bekledim") }
+        if l.catPets > 0 { out.append("🐱 \(Cat.name)'i \(l.catPets) kez sevdin") }
+        if l.catHisses > 0 { out.append("😾 \(Cat.name) bana \(l.catHisses) kez tısladı") }
+        if l.catMeals > 0 { out.append("🐟 \(Cat.name) \(l.catMeals) öğün mama yedi") }
+        if l.catTreats > 0 { out.append("🐠 \(Cat.name)'e \(l.catTreats) balık ödülü verdin") }
+        if l.catBrushes > 0 { out.append("🪮 \(Cat.name)'i \(l.catBrushes) kez taradın") }
+        if l.catBedSteals > 0 { out.append("🛏 \(Cat.name) yatağıma \(l.catBedSteals) kez kuruldu 😤") }
         return out
     }
 

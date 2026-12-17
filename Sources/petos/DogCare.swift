@@ -100,6 +100,7 @@ extension Dog {
 
     func enterBed(auto: Bool = false) {
         guard bedRect?() != nil else { return }
+        if catInBed?() == true { bedTakenByCat(); return }
         stopEating()
         if state == .tugging { endTug(dogKeeps: true) }
         // tilkisiyle yatar, diğer oyuncakları bırakır

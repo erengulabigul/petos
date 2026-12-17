@@ -400,81 +400,14 @@ final class DogView: NSView {
         NSBezierPath(ovalIn: NSRect(x: x - 4, y: y - 4, width: 8, height: 8)).fill()
     }
 
-    /// Konuşma balonu: normalde başın üstünde. Üstte yer yoksa (menü çubuğunun hemen altı) yana geçer.
-    /// side / otherSide: yana geçerken balonun yaslanacağı x (önce sağ, sığmazsa sol)
     private func drawBubble(_ s: String, bottom: CGFloat, centerX: CGFloat, side: CGFloat, otherSide: CGFloat) {
-        // balonun kalabileceği alan: panel ∩ ekran
         let area = (screenClip.map { $0.intersection(bounds) } ?? bounds).insetBy(dx: 2, dy: 2)
-        // uzun sözler alt satıra geçer: balon hiçbir zaman alandan geniş olmaz
-        let maxText = max(60, min(220, area.width - 14))
-        let text = TextImages.bubble(s, maxWidth: maxText)
-        let sz = text.size
-        var box = NSRect(x: centerX - sz.width / 2 - 7, y: bottom + 5, width: sz.width + 14, height: sz.height + 8)
-        var tail = true
-        if box.maxY > area.maxY, !area.isEmpty {
-            // üstte yer yok: başın yanına
-            tail = false
-            box.origin.y = min(area.maxY, bottom) - box.height
-            box.origin.x = side + box.width <= area.maxX ? side : otherSide - box.width
-        }
-        box.origin.x = min(max(box.minX, area.minX), area.maxX - box.width)
-        box.origin.y = min(max(box.minY, area.minY), area.maxY - box.height)
-        box = box.integral
-        let path = NSBezierPath(roundedRect: box, xRadius: 6, yRadius: 6)
-        let tx = min(max(centerX, box.minX + 10), box.maxX - 10)
-        if tail {
-            // kuyruk (köpeğe doğru küçük üçgen)
-            path.move(to: NSPoint(x: tx - 5, y: box.minY + 1))
-            path.line(to: NSPoint(x: tx, y: box.minY - 5))
-            path.line(to: NSPoint(x: tx + 5, y: box.minY + 1))
-        }
-        NSColor.white.setFill()
-        path.fill()
-        NSColor(srgbRed: 0.24, green: 0.13, blue: 0.06, alpha: 1).setStroke()
-        path.lineWidth = 2
-        path.stroke()
-        if tail {
-            NSColor.white.setFill()
-            NSRect(x: tx - 4, y: box.minY - 0.5, width: 8, height: 2.5).fill()
-        }
-        drawSmooth(text, in: NSRect(x: box.minX + 7, y: box.minY + 4, width: sz.width, height: sz.height))
+        PetPaint.bubble(s, bottom: bottom, centerX: centerX, side: side, otherSide: otherSide, area: area)
     }
 
-    /// Yazı görüntüleri 2 kat çözünürlükte: 1x ekranda pürüzsüz küçülsün (piksel çizimler keskin kalır)
-    private func drawSmooth(_ img: NSImage, in r: NSRect) {
-        let g = NSGraphicsContext.current
-        let old = g?.imageInterpolation ?? .none
-        g?.imageInterpolation = .high
-        img.draw(in: r)
-        g?.imageInterpolation = old
-    }
-
-    private static let heartRows = [".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."]
-
-    private func drawHeart(at p: NSPoint, alpha: CGFloat) {
-        let u: CGFloat = 2
-        let rows = DogView.heartRows
-        let ox = (p.x - 3.5 * u).rounded(), oy = (p.y).rounded()
-        NSColor(srgbRed: 0.12, green: 0.07, blue: 0.05, alpha: alpha).setFill()
-        for (j, row) in rows.enumerated() {
-            for (i, ch) in row.enumerated() where ch == "X" {
-                NSRect(x: ox + CGFloat(i) * u - 1, y: oy - CGFloat(j) * u - 1, width: u + 2, height: u + 2).fill()
-            }
-        }
-        for (j, row) in rows.enumerated() {
-            for (i, ch) in row.enumerated() where ch == "X" {
-                let hi = j == 1 && i == 1
-                (hi ? NSColor(srgbRed: 1, green: 0.75, blue: 0.75, alpha: alpha)
-                    : NSColor(srgbRed: 0.9, green: 0.2, blue: 0.27, alpha: alpha)).setFill()
-                NSRect(x: ox + CGFloat(i) * u, y: oy - CGFloat(j) * u, width: u, height: u).fill()
-            }
-        }
-    }
-
-    private func drawText(_ s: String, at p: NSPoint, size: CGFloat) {
-        let img = TextImages.outlined(s, size: size)
-        drawSmooth(img, in: NSRect(x: p.x - img.size.width / 2, y: p.y, width: img.size.width, height: img.size.height))
-    }
+    private func drawSmooth(_ img: NSImage, in r: NSRect) { PetPaint.smooth(img, in: r) }
+    private func drawHeart(at p: NSPoint, alpha: CGFloat) { PetPaint.heart(at: p, alpha: alpha) }
+    private func drawText(_ s: String, at p: NSPoint, size: CGFloat) { PetPaint.text(s, at: p, size: size) }
 
     // MARK: - Fare: tıkla = havla, sürükle = kucakla ve fırlat, oyuncağından tut = çekiştir
 
@@ -543,4 +476,82 @@ final class DogView: NSView {
         tugDrag = false
         downPoint = nil
     }
+}
+
+/// Karamel ve Reçel'in ortak çizimleri: konuşma balonu, kalp, kenarlı yazı
+enum PetPaint {
+    /// Konuşma balonu: normalde başın üstünde. Üstte yer yoksa (menü çubuğunun hemen altı) yana geçer.
+    /// side / otherSide: yana geçerken balonun yaslanacağı x (önce sağ, sığmazsa sol)
+    static func bubble(_ s: String, bottom: CGFloat, centerX: CGFloat, side: CGFloat, otherSide: CGFloat, area: NSRect) {
+        // uzun sözler alt satıra geçer: balon hiçbir zaman alandan geniş olmaz
+        let maxText = max(60, min(220, area.width - 14))
+        let text = TextImages.bubble(s, maxWidth: maxText)
+        let sz = text.size
+        var box = NSRect(x: centerX - sz.width / 2 - 7, y: bottom + 5, width: sz.width + 14, height: sz.height + 8)
+        var tail = true
+        if box.maxY > area.maxY, !area.isEmpty {
+            // üstte yer yok: başın yanına
+            tail = false
+            box.origin.y = min(area.maxY, bottom) - box.height
+            box.origin.x = side + box.width <= area.maxX ? side : otherSide - box.width
+        }
+        box.origin.x = min(max(box.minX, area.minX), area.maxX - box.width)
+        box.origin.y = min(max(box.minY, area.minY), area.maxY - box.height)
+        box = box.integral
+        let path = NSBezierPath(roundedRect: box, xRadius: 6, yRadius: 6)
+        let tx = min(max(centerX, box.minX + 10), box.maxX - 10)
+        if tail {
+            // kuyruk (köpeğe doğru küçük üçgen)
+            path.move(to: NSPoint(x: tx - 5, y: box.minY + 1))
+            path.line(to: NSPoint(x: tx, y: box.minY - 5))
+            path.line(to: NSPoint(x: tx + 5, y: box.minY + 1))
+        }
+        NSColor.white.setFill()
+        path.fill()
+        NSColor(srgbRed: 0.24, green: 0.13, blue: 0.06, alpha: 1).setStroke()
+        path.lineWidth = 2
+        path.stroke()
+        if tail {
+            NSColor.white.setFill()
+            NSRect(x: tx - 4, y: box.minY - 0.5, width: 8, height: 2.5).fill()
+        }
+        smooth(text, in: NSRect(x: box.minX + 7, y: box.minY + 4, width: sz.width, height: sz.height))
+    }
+
+    /// Yazı görüntüleri 2 kat çözünürlükte: 1x ekranda pürüzsüz küçülsün (piksel çizimler keskin kalır)
+    static func smooth(_ img: NSImage, in r: NSRect) {
+        let g = NSGraphicsContext.current
+        let old = g?.imageInterpolation ?? .none
+        g?.imageInterpolation = .high
+        img.draw(in: r)
+        g?.imageInterpolation = old
+    }
+
+    static let heartRows = [".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."]
+
+    static func heart(at p: NSPoint, alpha: CGFloat) {
+        let u: CGFloat = 2
+        let rows = heartRows
+        let ox = (p.x - 3.5 * u).rounded(), oy = (p.y).rounded()
+        NSColor(srgbRed: 0.12, green: 0.07, blue: 0.05, alpha: alpha).setFill()
+        for (j, row) in rows.enumerated() {
+            for (i, ch) in row.enumerated() where ch == "X" {
+                NSRect(x: ox + CGFloat(i) * u - 1, y: oy - CGFloat(j) * u - 1, width: u + 2, height: u + 2).fill()
+            }
+        }
+        for (j, row) in rows.enumerated() {
+            for (i, ch) in row.enumerated() where ch == "X" {
+                let hi = j == 1 && i == 1
+                (hi ? NSColor(srgbRed: 1, green: 0.75, blue: 0.75, alpha: alpha)
+                    : NSColor(srgbRed: 0.9, green: 0.2, blue: 0.27, alpha: alpha)).setFill()
+                NSRect(x: ox + CGFloat(i) * u, y: oy - CGFloat(j) * u, width: u, height: u).fill()
+            }
+        }
+    }
+
+    static func text(_ s: String, at p: NSPoint, size: CGFloat) {
+        let img = TextImages.outlined(s, size: size)
+        smooth(img, in: NSRect(x: p.x - img.size.width / 2, y: p.y, width: img.size.width, height: img.size.height))
+    }
+
 }

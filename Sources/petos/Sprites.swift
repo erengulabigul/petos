@@ -106,6 +106,10 @@ enum Mat: UInt8 {
     case witch, gold, glass, lens, rim, blue, green, pink, purple, yellow, orange
     /// çamur / toz lekesi
     case mud
+    /// Reçel (İran kedisi): beyaz tüy, uzak bacaklar, gri / krem / açık kahve lekeler, pembe burun, bakır göz
+    case catWhite, catFar, catGrey, catCream, catTan, catPink, catEye
+    /// bıyık: etrafına kontur çizilmez
+    case whisker
 }
 
 private let ramps: [Mat: [UInt32]] = [      // koyu, ana, açık, parlak
@@ -132,6 +136,14 @@ private let ramps: [Mat: [UInt32]] = [      // koyu, ana, açık, parlak
     .yellow:  [0xB8860E, 0xEDBE2E, 0xF8D85A, 0xFFF0A0],
     .orange:  [0xA8480E, 0xE07824, 0xF49A44, 0xFCC07A],
     .mud:     [0x4A2E1C, 0x6A462C, 0x7C5638, 0x8E6A48],
+    .catWhite: [0xC4BEC6, 0xE9E6EA, 0xF7F5F4, 0xFFFFFF],
+    .catFar:   [0xA8A2AC, 0xC6C1C8, 0xD4D0D6, 0xDEDADF],
+    .catGrey:  [0x5E6270, 0x80859A, 0x9CA1B2, 0xB8BCCA],
+    .catCream: [0xC49E72, 0xE2C496, 0xEED6B0, 0xF8E8CC],
+    .catTan:   [0x8C5E3A, 0xB08058, 0xC69A70, 0xD8B288],
+    .catPink:  [0xB86A78, 0xE0949E, 0xF0B4BC, 0xFAD0D6],
+    .catEye:   [0x5A2A0C, 0xC06A1C, 0xE89438, 0xFFFFFF],    // bakır; 3 = parıltı
+    .whisker:  [0x8A8694, 0xA8A4B0, 0xC4C0CA, 0xDCD8E0],
 ]
 private let outlineColor: UInt32 = 0x1E120C
 
@@ -331,7 +343,7 @@ struct Canvas {
                 let i = y * w + x
                 if mat[i] != .none {
                     put(i, ramps[mat[i]]![tone[i]])
-                } else if [(1, 0), (-1, 0), (0, 1), (0, -1)].contains(where: { at(x + $0.0, y + $0.1) != .none }) {
+                } else if [(1, 0), (-1, 0), (0, 1), (0, -1)].contains(where: { let m = at(x + $0.0, y + $0.1); return m != .none && m != .whisker }) {
                     put(i, outlineColor)        // dış kontur
                 }
             }

@@ -3,7 +3,11 @@ import AVFoundation
 /// Koddan üretilen köpek sesleri (hiçbir ses dosyası yok).
 /// Ses teli sinyali (harmonikler) → zaman içinde kayan ağız rezonansları (formantlar) → yumuşak zarf.
 /// Havlama "vu-AF" gibi sesli harf geçişiyle, hırlama düşük perde + "grrr" titreşimiyle, inleme ince ve titrek.
-enum BarkKind { case single, double, small, loud, growl, whine }
+enum BarkKind {
+    case single, double, small, loud, growl, whine
+    /// Reçel (kedi): miyav, kısa "mrr?", mırlama, tıslama
+    case meow, mew, purr, hiss
+}
 
 final class BarkPlayer {
     static let sampleRate = 44100.0
@@ -46,7 +50,70 @@ final class BarkPlayer {
             (.loud, woof(duration: 0.46, f0: (220, 360, 190), open: 1.15, seed: 4, gain: 0.95)),
             (.growl, growl(duration: 1.6, seed: 7)),
             (.whine, whine1 + silence(0.08) + whine2),
+            (.meow, meow(duration: 0.62, f0: (560, 820, 470), seed: 11)),
+            (.mew, meow(duration: 0.28, f0: (430, 640, 600), seed: 12, gain: 0.45, closed: true)),
+            (.purr, purr(duration: 1.6, seed: 13)),
+            (.hiss, hiss(duration: 0.9, seed: 14)),
         ]
+    }
+
+    /// Miyav: "mi-yaaav". İnce perde yükselip iner; ağız "i"den "a"ya açılıp "u"ya kapanır.
+    /// closed: kısa "mrr?" (ağız az açılır, sonu yükselir)
+    static func meow(duration: Double, f0: (Double, Double, Double), seed: UInt64,
+                     gain: Double = 0.5, closed: Bool = false) -> [Float] {
+        var spec = Voice(duration: duration)
+        spec.f0 = { u, t in
+            let base = u < 0.35 ? f0.0 + (f0.1 - f0.0) * (u / 0.35) : f0.1 + (f0.2 - f0.1) * ((u - 0.35) / 0.65)
+            return base * (1 + 0.012 * sin(2 * .pi * 7 * t))
+        }
+        let open: (Double) -> Double = { u in closed ? 0.35 * sin(.pi * u) : (u < 0.15 ? 0 : sin(.pi * min(1, (u - 0.15) / 0.85))) }
+        spec.formants = [
+            Formant(freq: { u in 420 + 600 * open(u) }, q: 2.5, gain: 1.0),
+            Formant(freq: { u in 2300 - 900 * open(u) - 500 * max(0, u - 0.7) }, q: 3.5, gain: 0.7),
+            Formant(freq: { _ in 3400 }, q: 4.0, gain: 0.25),
+        ]
+        spec.env = { u, t in min(1, t / 0.04) * pow(sin(.pi * min(1, u * 1.05)), 0.6) }
+        spec.harmonics = 10; spec.tilt = 1.1
+        spec.breath = 0.04; spec.jitter = 0.006
+        spec.smooth = 0.6
+        spec.gain = gain
+        return synth(spec, seed: seed)
+    }
+
+    /// Mırlama: çok alçak, düzenli darbeler; nefes alıp verirken iki dalga
+    static func purr(duration: Double, seed: UInt64) -> [Float] {
+        var spec = Voice(duration: duration)
+        spec.pulses = true
+        spec.f0 = { _, _ in 26 }
+        spec.formants = [
+            Formant(freq: { _ in 160 }, q: 1.0, gain: 1.0),
+            Formant(freq: { _ in 420 }, q: 1.5, gain: 0.5),
+        ]
+        spec.env = { u, t in
+            let breath = 0.55 + 0.45 * sin(.pi * min(1, (u.truncatingRemainder(dividingBy: 0.5)) / 0.5))
+            return min(1, t / 0.1) * min(1, (1 - u) * duration / 0.2) * breath
+        }
+        spec.breath = 0.25; spec.jitter = 0.05; spec.shimmer = 0.3
+        spec.smooth = 0.15
+        spec.gain = 0.35
+        return synth(spec, seed: seed)
+    }
+
+    /// Tıslama: yalnızca nefes gürültüsü, tiz bölgelerde süzülmüş; ani başlar, yavaş söner
+    static func hiss(duration: Double, seed: UInt64) -> [Float] {
+        var spec = Voice(duration: duration)
+        spec.am = { _ in 0 }          // ses teli yok
+        spec.harmonics = 1
+        spec.formants = [
+            Formant(freq: { _ in 3800 }, q: 1.4, gain: 1.0),
+            Formant(freq: { u in 6500 - 1200 * u }, q: 1.8, gain: 0.7),
+            Formant(freq: { _ in 2200 }, q: 2.0, gain: 0.3),
+        ]
+        spec.env = { u, t in min(1, t / 0.02) * pow(1 - u, 0.8) * (1 + 0.15 * sin(2 * .pi * 11 * t)) }
+        spec.breath = 1.0; spec.jitter = 0
+        spec.smooth = 0.9
+        spec.gain = 0.45
+        return synth(spec, seed: seed)
     }
 
     /// Havlama: "vu-AF". Ses teli darbeleri (düzensiz, bir güçlü bir zayıf) + göğüs rezonansı. f0 = (başlangıç, tepe, bitiş)

@@ -38,7 +38,7 @@ KULLANIM
 • Karamel bir pencerenin başlık çubuğunu kapatıyorsa ⌘ (Command) tuşunu basılı tutup altına tıklayabilirsin.
 • Yatak: Karamel'i tutup yatağına bırakırsan orada kalır (uyur, yatar, oturur).
   Yataktan dışarı bırakırsan yine gezmeye başlar. Yatağı sürükleyip istediğin yere koyabilirsin.
-• Oyuncaklar: 🐶 menüsü → Oyuncaklar. Top için her yerden Control+Option+T de olur (imlecin olduğu yerden atar).
+• Oyuncaklar: 🐶 menüsü → Karamel → 🎾 Oyna. Top için her yerden Control+Option+T de olur (imlecin olduğu yerden atar).
   Oyuncakları tutup fırlatabilir, tıklayıp zıplatabilirsin.
   - Top: Karamel koşup getirir ve imlecin dibine bırakır.
   - Kemik: bir süre kemirir, sonra çoğu zaman toprağa gömer. Bir süre sonra hatırlayıp gidip çıkarır.
@@ -47,8 +47,8 @@ KULLANIM
     o zaman halat sende kalır, bırakınca fırlar. Hafif tutarsan Karamel kazanır ("Benim!").
   - Tilki: ağzında taşır, bazen ona sarılıp yatar, gece tilkisini alıp yatağına götürür.
     Tilkiyi de ağzından tutup çekiştirebilirsin.
-  Hepsini ekrandan kaldırmak için: Oyuncaklar → "Oyuncakları topla".
-• Komutlar: 🐶 menüsü → Komutlar ve numaralar → Otur, Yat, Gel (imlecin yanına gelir), Bekle (bir süre yerinden ayrılmaz).
+  Hepsini ekrandan kaldırmak için: 🎾 Oyna → "Oyuncakları topla".
+• Komutlar: 🐶 menüsü → Karamel → 🗣 Komutlar ve numaralar → Otur, Yat, Gel (imlecin yanına gelir), Bekle (bir süre yerinden ayrılmaz).
 • Ödül ver: Karamel bir numara yaptıktan hemen sonra (10 saniye içinde) ödül verirsen o numarayı
   öğrenir ve daha sık yapar. Menünün üstünde en iyi öğrendiği numara görünür.
 • Pencerenin üstündeyken bazen kenarından sarkar. Üstünde durduğu pencere kapanınca ürküp zıplar.
@@ -60,20 +60,20 @@ KULLANIM
   cadı şapkası ve kabak · Bahar (21 Mart – 31 Mayıs) çiçekler · Yaz (Haziran – Ağustos) güneş gözlüğü.
 • Doğum günü: o gün parti şapkası takar, yatağın yanında pasta olur, konfeti yağar, özel dansını yapar.
   Tarih varsayılan olarak kurduğun gün; Ayarlar'dan değiştirebilirsin.
-• Dolap: 🐶 menüsü → 👕 Dolap. Kazak, tişört, yağmurluk, pelerin; tasma, bandana, papyon (6 renk);
+• Dolap: 🐶 menüsü → Karamel → 🛁 Bakım → 👕 Dolap. Kazak, tişört, yağmurluk, pelerin; tasma, bandana, papyon (6 renk);
   yuvarlak gözlük ya da güneş gözlüğü.
-• Lazer noktası: 🐶 menüsü → Oyuncaklar → 🔴 Lazer noktası. Karamel kırmızı noktayı kovalar, üstüne atlar
+• Lazer noktası: 🐶 menüsü → Karamel → 🎾 Oyna → 🔴 Lazer noktası. Karamel (ve Reçel) kırmızı noktayı kovalar, üstüne atlar
   ama hiç yakalayamaz. Yorulunca bırakır; menüden tekrar tıklayınca da kapanır.
-• Saklambaç: 🐶 menüsü → 🙈 Saklambaç oyna. Karamel bir pencerenin ya da ekran kenarının arkasına
+• Saklambaç: 🐶 menüsü → Karamel → 🎾 Oyna → 🙈 Saklambaç oyna. Karamel bir pencerenin ya da ekran kenarının arkasına
   saklanır, yalnızca kuyruğu görünür. Kuyruğuna tıklayınca bulursun! Bulamazsan "Buradayım!" diye çıkar.
 • Odak modu: 🐶 menüsü → 🎯 Odak modu (15 / 25 / 50 dakika). Karamel sessizce uyur, havlamaz,
   mola hatırlatmaz. Süre bitince uyanıp mola ister. Kalan süre menü çubuğunda 🐶 🎯 yanında yazar.
-• Banyo ve tarama: kazdıkça ve zamanla tozlanır. 🐶 menüsü → 🛁 Banyo yaptır (köpük, silkelenme,
+• Banyo ve tarama: kazdıkça ve zamanla tozlanır. 🐶 menüsü → Karamel → 🛁 Bakım → Banyo yaptır (köpük, silkelenme,
   mis gibi!) ya da 🪮 Tüylerini tara. Menünün üstünde 🫧 Temizlik yazar.
 • Rozetler: 🐶 menüsü → 🏅 Rozetler. Kazandıkların tarihleriyle, kilitliler nasıl kazanılacağıyla yazar.
   Yeni bir rozet kazanınca Karamel haber verir.
-• Yatak ve kap: 🐶 menüsü → 🛏 Yatak ve kap. Renk, minder deseni, kabın resmi; yatağına adı yazılır.
-• Gösteri numaraları: 🐶 menüsü → Komutlar ve numaralar. Beşlik çak, yuvarlan, ölü taklidi,
+• Yatak ve kap: 🐶 menüsü → Karamel → 🛁 Bakım → 🛏 Yatak ve kap. Renk, minder deseni, kabın resmi; yatağına adı yazılır.
+• Gösteri numaraları: 🐶 menüsü → Karamel → 🗣 Komutlar ve numaralar. Beşlik çak, yuvarlan, ölü taklidi,
   arka ayaklarına kalk, selam ver. İlk başta şaşırabilir; yapınca hemen ödül ver, öğrensin (yıldızlar
   ne kadar öğrendiğini gösterir). Beşlik çakarken havadaki patisine tıkla!
 • Hazine avı: arada bir yeri koklayıp kazar, bir şey bulur (eski çorap, deniz kabuğu, şanslıysa
@@ -94,13 +94,28 @@ KULLANIM
   yatar; havlamaz, mola hatırlatmaz. Menü çubuğunda 🐶 🤫 görünür. Görüşme bitince kalkar.
 • 50 dakika ara vermeden çalışırsan önce gerinip esner, sonra gelip mola vermeni ister. Mola verip
   (en az 3 dakika) dönünce sevinir.
-• Gizle / göster: 🐶 menüsünden ya da her yerden Control+Option+H.
+• Gizle / göster: 🐶 menüsünden ya da her yerden Control+Option+H. Karamel ve Reçel ayrı ayrı gizlenir.
 • Tam ekran uygulamalarda görünmez (ayarlardan değiştirilebilir).
 • Birden fazla ekran varsa diğer ekranlara da geçer.
-• Menü çubuğundaki 🐶: en üstte Karamel'in tokluğu, keyfi ve son mama zamanı yazar. Altında: çağır
-  (imlecin olduğu ekrana gelir), yatağına yatır, Mamayı doldur, Ödül ver, Komutlar, Oyuncaklar,
-  Yatağı / Mama kabını göster, Gizle, Mola hatırlatıcısı, Açılışta başlat, Ses, Ayarlar,
-  Güncellemeleri denetle, Çıkış.
+• Menü çubuğundaki 🐶 iki bölümdür:
+  KARAMEL — tokluk, keyif, temizlik, son mama; çağır, yatağına yatır, ödül; 🗣 Komutlar ve numaralar,
+  🎾 Oyna (oyuncaklar, lazer, saklambaç, hazine), 🛁 Bakım (mama, banyo, tarama, dolap, yatak ve kap), gizle.
+  REÇEL — tokluk, keyif, tüyleri, son mama; çağır, balık ödülü; 🛁 Bakım (mama, tarama, tasma, minder ve kap), gizle.
+  Altında ortak olanlar: Günlük, Rozetler, Hazineler, Fotoğraf, Odak modu, Hava durumu, Neler yapabilir?,
+  ⚙️ Ayarlar (ses, mola, açılışta başlat, bütün ayarlar, güncellemeler), Çıkış.
+
+REÇEL (İRAN KEDİSİ)
+• Karamel'in ev arkadaşı: uykucu, nazlı, biraz huysuz. Pencerelerin üstüne çıkıp güneşlenir, yalanır,
+  Karamel uyurken yanına kıvrılır. Dinlenirken Karamel üstüne gelirse tıslar, gerekirse pati atar.
+• Okşanınca mırlar; çok uzun seversen "Yeter! 😾" deyip pati atar. Tıklayınca miyavlar, sürükleyince kucağa alırsın.
+• Mama kabı ve minder: acıkınca balık resimli kabına gider; boşsa söylenir, kaba tıklayınca dolar.
+  Uykusu gelince yuvarlak minderine kıvrılır. Arada bir Karamel'in yatağına kurulur — Karamel gelince
+  ya söylenip iner ya da tıslayıp kalır!
+• Lazeri o da kovalar, bir süre sonra sıkılır. Taranmayı (tüyler uçuşur) ve balık ödülünü sever.
+• Tokluk, keyif ve tüyleri menüde Reçel bölümünde yazar. Sevmek, balık ve taramak keyif verir; keyfi kaçarsa
+  huysuzlanıp ilgi ister. Uzun tüyleri zamanla keçeleşir (üstünde görünür), tarayınca düzelir.
+• 🐶 menüsü → Reçel bölümü: çağır, balık ödülü; 🛁 Bakım → mamasını doldur, tara, çıngıraklı tasma (6 renk),
+  minderi / kabı göster ya da yerine getir. En altta: Reçel'i gizle.
 
 AYARLAR (🐶 menüsü → Ayarlar…)
 • Köpeğin adı

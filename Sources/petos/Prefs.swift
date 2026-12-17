@@ -113,6 +113,10 @@ final class Prefs: ObservableObject {
     @Published var weatherLon: Double { didSet { d.set(weatherLon, forKey: "weatherLon"); changed() } }
     @Published var weatherDress: Bool { didSet { d.set(weatherDress, forKey: "weatherDress"); changed() } }
     @Published var weatherFx: Bool { didSet { d.set(weatherFx, forKey: "weatherFx"); changed() } }
+    /// Reçel (kedi) ekranda olsun mu
+    @Published var catOn: Bool { didSet { d.set(catOn, forKey: "catOn"); changed() } }
+    /// Reçel'in çıngıraklı tasması (nil = tasmasız)
+    @Published var catCollar: WearColor? { didSet { d.set(catCollar?.rawValue ?? "", forKey: "catCollar"); changed() } }
     /// Günde iki kez GitHub'da yeni sürüm var mı diye bakar
     @Published var autoUpdate: Bool { didSet { d.set(autoUpdate, forKey: "autoUpdate"); changed() } }
 
@@ -158,6 +162,8 @@ final class Prefs: ObservableObject {
         weatherLon = get("weatherLon", 0.0)
         weatherDress = get("weatherDress", true)
         weatherFx = get("weatherFx", true)
+        catOn = get("catOn", true)
+        catCollar = WearColor(rawValue: get("catCollar", "pink"))
     }
 
     /// Şehir seçildi mi
