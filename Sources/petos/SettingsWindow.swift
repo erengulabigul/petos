@@ -103,6 +103,36 @@ struct SettingsView: View {
                         .frame(width: img.size.width * 1.2, height: img.size.height * 1.2)
                 }
             }
+            Section("Yatak ve kap") {
+                HStack(alignment: .center, spacing: 16) {
+                    VStack(alignment: .leading) {
+                        Picker("Yatağın rengi", selection: $prefs.bedColor) {
+                            ForEach(WearColor.allCases) { Text("\($0.swatch) \($0.label)").tag($0) }
+                        }
+                        Picker("Minder", selection: $prefs.bedPattern) {
+                            ForEach(CushionPattern.allCases) { Text($0.label).tag($0) }
+                        }
+                        Toggle("Adı yatağında yazsın", isOn: $prefs.bedName)
+                        Picker("Kabın rengi", selection: $prefs.bowlColor) {
+                            ForEach(WearColor.allCases) { Text("\($0.swatch) \($0.label)").tag($0) }
+                        }
+                        Picker("Kabın resmi", selection: $prefs.bowlMark) {
+                            ForEach(BowlMark.allCases) { Text($0.label).tag($0) }
+                        }
+                    }
+                    VStack(spacing: 8) {
+                        let beds = BedArt.images(prefs.bedStyle)
+                        ZStack {
+                            Image(nsImage: beds.back).interpolation(.none).resizable()
+                            Image(nsImage: beds.front).interpolation(.none).resizable()
+                        }
+                        .frame(width: BedArt.size.width * 1.1, height: BedArt.size.height * 1.1)
+                        let bowl = BowlArt.image(3, style: prefs.bowlStyle)
+                        Image(nsImage: bowl).interpolation(.none).resizable()
+                            .frame(width: bowl.size.width * 1.4, height: bowl.size.height * 1.4)
+                    }
+                }
+            }
             Section("Eğlence") {
                 Toggle("Müzik çalınca dans etsin", isOn: $prefs.danceToMusic)
                 Picker("Mevsim süsleri", selection: $prefs.holidayMode) {

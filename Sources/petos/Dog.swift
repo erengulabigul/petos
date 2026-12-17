@@ -21,6 +21,10 @@ enum DogState {
     case tugging
     /// müzik çalıyor: dans ediyor
     case dancing
+    /// banyo yapıyor / taranıyor
+    case grooming
+    /// saklambaç: bir pencerenin ya da ekran kenarının arkasında saklanıyor
+    case hiding
 }
 
 /// Sahibinin komutları
@@ -77,6 +81,7 @@ enum Goal: Equatable {
     case digUp           // gömdüğü kemiği çıkarmaya
     case greet           // sahibi geldi: koşup karşıla
     case laser           // lazer noktasını kovala
+    case hide            // saklambaç: saklanacağı yere git (yer: Dog.hideSpot)
 
     var limit: Double {
         switch self {
@@ -88,6 +93,7 @@ enum Goal: Equatable {
         case .laser: return Dog.laserPlayTime
         case .visit, .come, .greet: return 30
         case .digUp: return 50
+        case .hide: return 40
         }
     }
     /// Hedef hareket ediyor mu (sık sık yeniden planla)
@@ -100,7 +106,7 @@ enum Goal: Equatable {
     /// Koşarak mı gider. Ziyarette yarı yarıya: hedef konulurken bir kez seçilir (bkz. Dog.goalRuns).
     func chooseRuns() -> Bool {
         switch self {
-        case .fetch, .bringBall, .chase, .come, .greet, .laser: return true
+        case .fetch, .bringBall, .chase, .come, .greet, .laser, .hide: return true
         case .visit: return Bool.random()
         default: return false
         }
@@ -249,6 +255,19 @@ final class Dog {
     /// Günlük: bugün neler yaptı
     var diary = Diary()
     var sleepAccum: Double = 0
+    /// Banyo / tarama
+    var groom: Groom = .bath
+    var groomTime: Double = 0
+    var groomStage = 0
+    /// Havadayken istendi: inince yapar
+    var pendingGroom: Groom?
+    /// Saklambaç
+    var hideSpot: HideSpot?
+    var hideTime: Double = 0
+    var hideHinted = false
+    var lastHide: Double = -1200
+    /// Odak modu: uyur, havlamaz, mola hatırlatmaz
+    var focusing = false
     /// "Bekle" komutu: bu zamana kadar yerinden ayrılmaz
     var stayUntil: Double = -1
     /// Ödül: hangi numaraya verildi
@@ -318,7 +337,8 @@ final class Dog {
     var isLively: Bool {
         if goal != nil || !hearts.isEmpty { return true }
         switch state {
-        case .walking, .airborne, .climbing, .held, .trick, .petted, .tugging, .digging, .snacking, .dancing: return true
+        case .walking, .airborne, .climbing, .held, .trick, .petted, .tugging, .digging, .snacking, .dancing,
+             .grooming, .hiding: return true
         case .inBed: return bedMode == .happy
         default: return false
         }
@@ -357,6 +377,10 @@ final class Dog {
         case .digging: return .dig(Int(anim / 0.16) % 2)
         case .tugging: return .tug(Int(anim / 0.14) % 2)
         case .dancing: return danceHopping ? .jump : .happy(Int(anim / 0.11) % 4)
+        case .grooming: return groomFrame
+        case .hiding:
+            return hideSneaking ? .walk(Int(walkPhase * Double(Sprites.walkFrames)) % Sprites.walkFrames)
+                                : .stand(Int(anim / 0.12) % 4)
         case .petted: return .happy(Int(anim / 0.11) % 4)
         case .inBed:
             switch bedMode {
@@ -444,6 +468,11 @@ final class Dog {
         case .dancing:
             guard followPlatform() else { fall(); return }
             updateDance(dt)
+        case .grooming:
+            guard followPlatform() else { fall(); return }
+            updateGroom(dt)
+        case .hiding:
+            updateHide(dt)
         case .idle, .walking, .sitting, .sleeping:
             guard followPlatform() else { fall(); return }
             if state == .walking {
@@ -469,7 +498,7 @@ final class Dog {
                 if timer <= 0 {
                     if state == .sleeping && goal == nil && isNight && bedRect?() != nil {
                         decide()                                         // gece yerde uyuyakaldıysa yatağına geçer
-                    } else if state == .sleeping && goal == nil && Double.random(in: 0..<1) < 0.6 {
+                    } else if state == .sleeping && goal == nil && !focusing && Double.random(in: 0..<1) < 0.6 {
                         startTrick(Bool.random() ? .stretch : .yawn)   // uyanınca gerinir / esner
                     } else {
                         decide()
@@ -590,6 +619,7 @@ final class Dog {
         timer = goal != nil ? 0.15 : .random(in: 0.4...1.2)
         if morningOut { startTrick(.stretch) }
         if pendingDance { pendingDance = false; startDance(demo: true) }
+        if let g = pendingGroom { startGroom(g) }
     }
 
     private func climb(_ d: CGFloat) {

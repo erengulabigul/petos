@@ -21,6 +21,10 @@ struct RenderKey: Equatable {
     /// dans ederken notalar
     var notes: Int
     var overlay: [NSRect]
+    /// banyo / tarama efektleri
+    var fx: Int
+    /// saklanırken örtünün yeri
+    var cover: [Int]
 }
 
 final class DogView: NSView {
@@ -52,9 +56,11 @@ final class DogView: NSView {
                          clip: dog.speech == nil ? nil : screenClip,
                          hearts: dog.hearts.map { Int($0.age * 30) },
                          zz: dog.speech == nil && sleepingZ ? Int(dog.anim * 8) : 0,
-                         look: dog.look,
+                         look: dog.drawnLook,
                          notes: dog.state == .dancing ? Int(dog.anim * 10) : 0,
-                         overlay: overlay?().map { $0.1 } ?? [])
+                         overlay: overlay?().map { $0.1 } ?? [],
+                         fx: dog.state == .grooming ? Int(dog.groomTime * 24) : 0,
+                         cover: dog.hideCover.map { [Int($0.minX), Int($0.minY), Int($0.width), Int($0.height)] } ?? [])
     }
 
     /// Görüntü değiştiyse yeniden çiz
@@ -74,16 +80,26 @@ final class DogView: NSView {
         guard let dog else { return }
         drawnKey = renderKey()
         NSGraphicsContext.current?.imageInterpolation = .none
-        let img = Sprites.image(dog.frame, carry: dog.carry, look: dog.look)
+        let img = Sprites.image(dog.frame, carry: dog.carry, look: dog.drawnLook)
         let c = NSPoint(x: bounds.midX, y: bounds.midY)
+        let grooming = dog.state == .grooming
+        if grooming, dog.groom == .bath { drawShower(dog, center: c) }
 
         // uyurken tilkisine başını yaslar: tilki arkada kalır
         let toyBehind: Bool = { if case .sleep = dog.frame { return dog.cuddling }; return false }()
         if toyBehind { drawToy(dog) }
 
         NSGraphicsContext.saveGraphicsState()
+        // saklambaç: örtünün (pencere / ekran kenarı) arkasında kalan kısım çizilmez
+        if let cover = dog.hideCover {
+            let o = local(CGPoint(x: cover.minX, y: cover.maxY))
+            let path = NSBezierPath(rect: bounds.insetBy(dx: -10, dy: -10))
+            path.append(NSBezierPath(rect: NSRect(x: o.x, y: o.y, width: cover.width, height: cover.height)))
+            path.windingRule = .evenOdd
+            path.addClip()
+        }
         let t = NSAffineTransform()
-        t.translateX(by: c.x, yBy: c.y)
+        t.translateX(by: c.x + dog.groomShake, yBy: c.y)
         let rot = dog.bodyRotation
         if rot != 0 {
             // gövdenin ortası etrafında yuvarlan
@@ -104,6 +120,7 @@ final class DogView: NSView {
 
         if !toyBehind { drawToy(dog) }
         if dog.state == .digging { drawDirt(dog, center: c) }
+        if grooming { dog.groom == .bath ? drawBath(dog, center: c) : drawBrush(dog, center: c) }
         for (img, r) in overlay?() ?? [] { img.draw(in: r) }
 
         // okşanınca kalpler
@@ -159,6 +176,107 @@ final class DogView: NSView {
             let x = c.x + side * (18 + ph * 10) + dog.facing * 10
             let y = c.y + 22 + ph * 34
             drawText(i == 0 ? "♪" : "♫", at: NSPoint(x: x, y: y), size: 13 + (1 - ph) * 2)
+        }
+    }
+
+    // MARK: Banyo ve tarama
+
+    private static let foamSpots: [(CGFloat, CGFloat, CGFloat)] = [
+        (-6, 8, 7), (8, 12, 6), (-20, 4, 6), (20, 20, 7), (-2, 18, 5), (14, 2, 5), (-14, 14, 6),
+        (26, 30, 6), (2, 0, 5), (-26, 10, 5), (10, 24, 5), (-10, -4, 4), (30, 22, 4), (18, 34, 5),
+    ]
+
+    private func px2(_ v: CGFloat) -> CGFloat { (v / 2).rounded() * 2 }
+
+    /// Banyo başında yukarıdan su
+    private func drawShower(_ dog: Dog, center c: NSPoint) {
+        let t = dog.groomTime
+        guard t > 0.3, t < Dog.bathFoam - 0.2 else { return }
+        let water = NSColor(srgbRed: 0.45, green: 0.72, blue: 0.95, alpha: 0.9)
+        water.setFill()
+        let top = c.y + 95, bottom = c.y + 14
+        for i in 0..<9 {
+            let ph = CGFloat((t * 2.2 + Double((i * 5) % 9) / 9).truncatingRemainder(dividingBy: 1))
+            let x = c.x + dog.facing * 6 + CGFloat(i - 4) * 5
+            let y = top - (top - bottom) * ph
+            NSRect(x: px2(x), y: px2(y), width: 2, height: 6).fill()
+        }
+    }
+
+    /// Köpük baloncukları, silkelenince sıçrayan damlalar, sonunda parıltı
+    private func drawBath(_ dog: Dog, center c: NSPoint) {
+        let t = dog.groomTime
+        if t < Dog.bathShake {
+            // köpük: zamanla çoğalır, silkelenince söner
+            var n = min(DogView.foamSpots.count, Int(t * 4))
+            if t > Dog.bathFoam { n = Int(CGFloat(n) * CGFloat(1 - (t - Dog.bathFoam) / (Dog.bathShake - Dog.bathFoam))) }
+            for (i, s) in DogView.foamSpots.prefix(n).enumerated() {
+                let wob = CGFloat(sin(t * 5 + Double(i))) * 1.2
+                let r = s.2 + wob
+                let p = NSPoint(x: c.x + dog.facing * (s.0 - 6) + dog.groomShake, y: c.y - 10 + s.1)
+                let rect = NSRect(x: px2(p.x - r), y: px2(p.y - r), width: px2(r * 2), height: px2(r * 2))
+                NSColor(srgbRed: 0.78, green: 0.86, blue: 0.95, alpha: 1).setFill()
+                NSBezierPath(ovalIn: rect.insetBy(dx: -1, dy: -1)).fill()
+                NSColor.white.setFill()
+                NSBezierPath(ovalIn: rect).fill()
+                NSColor(srgbRed: 0.86, green: 0.93, blue: 1, alpha: 1).setFill()
+                NSRect(x: rect.minX + 2, y: rect.maxY - 4, width: 2, height: 2).fill()
+            }
+        }
+        if t > Dog.bathFoam, t < Dog.bathShake + 0.6 {
+            // silkelenme: damlalar her yöne
+            NSColor(srgbRed: 0.42, green: 0.7, blue: 0.96, alpha: 1).setFill()
+            for i in 0..<14 {
+                let ang = Double(i) / 14 * 2 * .pi + 0.3
+                let ph = CGFloat(((t - Dog.bathFoam) * 1.6 + Double(i % 3) * 0.33).truncatingRemainder(dividingBy: 1))
+                let d = 24 + ph * 46
+                let x = c.x + CGFloat(cos(ang)) * d * 1.3
+                let y = c.y + 4 + CGFloat(sin(ang)) * d * 0.8 - ph * ph * 16
+                NSRect(x: px2(x), y: px2(y), width: 4, height: 4).fill()
+            }
+        }
+        if t > Dog.bathShake {
+            // parıltı
+            let ph = CGFloat((t - Dog.bathShake) / (Dog.bathEnd - Dog.bathShake))
+            for (i, s) in [(-24.0, 22.0), (22.0, 30.0), (30.0, 6.0), (-30.0, -2.0), (4.0, 36.0)].enumerated() {
+                let blink = Int((t * 6) + Double(i)) % 3 != 0
+                guard blink else { continue }
+                drawSparkle(at: NSPoint(x: c.x + CGFloat(s.0), y: c.y + CGFloat(s.1) + ph * 6))
+            }
+        }
+    }
+
+    private func drawSparkle(at p: NSPoint) {
+        let x = px2(p.x), y = px2(p.y)
+        NSColor(srgbRed: 1, green: 0.93, blue: 0.55, alpha: 1).setFill()
+        NSRect(x: x - 2, y: y - 6, width: 4, height: 12).fill()
+        NSRect(x: x - 6, y: y - 2, width: 12, height: 4).fill()
+        NSColor.white.setFill()
+        NSRect(x: x - 2, y: y - 2, width: 4, height: 4).fill()
+    }
+
+    /// Tarama: sırtında gidip gelen fırça, uçuşan tüyler
+    private func drawBrush(_ dog: Dog, center c: NSPoint) {
+        let t = dog.groomTime
+        guard t < Dog.brushEnd - 1 else { return }
+        let bx = c.x - dog.facing * 4 + CGFloat(sin(t * 5)) * 18
+        let by = c.y - 4
+        // sap (kahverengi) ve kıllar (koyu)
+        NSColor(srgbRed: 0.24, green: 0.13, blue: 0.06, alpha: 1).setFill()
+        NSRect(x: px2(bx - 12), y: px2(by + 2), width: 26, height: 10).fill()
+        NSColor(srgbRed: 0.62, green: 0.38, blue: 0.2, alpha: 1).setFill()
+        NSRect(x: px2(bx - 10), y: px2(by + 4), width: 22, height: 6).fill()
+        NSColor(srgbRed: 0.78, green: 0.52, blue: 0.3, alpha: 1).setFill()
+        NSRect(x: px2(bx - 10), y: px2(by + 8), width: 22, height: 2).fill()
+        NSColor(srgbRed: 0.24, green: 0.13, blue: 0.06, alpha: 1).setFill()
+        for k in 0..<6 { NSRect(x: px2(bx - 10 + CGFloat(k) * 4), y: px2(by - 2), width: 2, height: 4).fill() }
+        // uçuşan tüyler
+        NSColor(srgbRed: 0.94, green: 0.67, blue: 0.34, alpha: 1).setFill()
+        for i in 0..<4 {
+            let ph = CGFloat((t * 1.3 + Double(i) * 0.25).truncatingRemainder(dividingBy: 1))
+            let x = c.x + CGFloat(i * 9 - 14) + ph * 10 * (i % 2 == 0 ? 1 : -1)
+            let y = by + 12 + ph * 30
+            NSRect(x: px2(x), y: px2(y), width: 2, height: 2).fill()
         }
     }
 

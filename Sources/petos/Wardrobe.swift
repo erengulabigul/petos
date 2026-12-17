@@ -98,11 +98,48 @@ struct Look: Hashable {
     var eyes: Eyewear = .none
     var cloth: Cloth = .none
     var clothColor: WearColor = .blue
+    /// Kir: 0 temiz … 3 çok kirli (banyo yapınca temizlenir)
+    var dirt = 0
 
     static let plain = Look()
 }
 
 extension Rig {
+
+    // MARK: Kir
+
+    /// Gövdedeki leke yerleri (gövde koordinatı) ve yarıçapları; kir arttıkça çoğalır
+    static let dirtSpots: [(V2, V2)] = [
+        (V2(-5, 2.5), V2(2.4, 1.7)), (V2(5, -2.5), V2(1.9, 1.5)), (V2(-14, -1), V2(1.8, 1.6)),
+        (V2(11, 4), V2(2.0, 1.6)), (V2(-1, 5.5), V2(1.6, 1.3)), (V2(-10, 5.5), V2(1.7, 1.4)), (V2(-1, -5), V2(1.5, 1.3)),
+    ]
+
+    static func drawDirt(_ level: Int, _ p: RigPose, _ c: inout Canvas) {
+        let coatLayers: Set<Int> = [layerBody, layerTail, layerNearHind, layerNearFront, layerFarHind, layerFarFront]
+        let legLayers: Set<Int> = [layerNearHind, layerNearFront, layerFarHind, layerFarFront]
+        var mask = Canvas()
+        let n = [0, 2, 4, 7][min(max(level, 0), 3)]
+        for (v, r) in dirtSpots.prefix(n) { mask.ellipse(body(p, v), r, rot: p.pitch, .mud, layer: 1) }
+        // patiler: bacakların en alt iki sırası (kir arttıkça daha yukarı)
+        let pawRows = level >= 2 ? 3 : 2
+        var lowest: [Int: Int] = [:]   // katman → en alt satır
+        for y in 0..<c.h {
+            for x in 0..<c.w where legLayers.contains(c.layerAt(x, y)) && c.at(x, y) != .none {
+                lowest[c.layerAt(x, y)] = max(lowest[c.layerAt(x, y)] ?? 0, y)
+            }
+        }
+        for y in 0..<c.h {
+            for x in 0..<c.w {
+                let i = y * c.w + x, l = c.layer[i]
+                guard coatLayers.contains(l), c.mat[i] == .coat || c.mat[i] == .coatFar else { continue }
+                let onPaw = legLayers.contains(l) && y > (lowest[l] ?? .max) - pawRows
+                if onPaw || (y < mask.h && mask.at(x, y) != .none) {
+                    c.mat[i] = .mud
+                    if c.tone[i] == 3 { c.tone[i] = 2 }
+                }
+            }
+        }
+    }
 
     // MARK: Şapkalar
 

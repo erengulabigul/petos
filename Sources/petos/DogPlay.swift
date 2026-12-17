@@ -206,6 +206,7 @@ extension Dog {
     func startDigging(_ purpose: DigPurpose) {
         plan = nil; running = false
         digPurpose = purpose
+        needs.soil(0.12)          // kazarken toz toprak olur
         state = .digging
         timer = 2.2
         say(purpose == .bury ? "Saklayayım..." : "Burada bir yerde...", for: 1.6)

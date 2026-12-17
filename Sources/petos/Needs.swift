@@ -14,6 +14,8 @@ struct Needs: Equatable {
     static let fullAt = 0.25
     /// Uygulama kapalıyken keyif en fazla buraya kadar düşer
     static let offlineMoodFloor = 0.35
+    /// ~3 günde kendiliğinden tozlanır (kazmak daha çabuk kirletir)
+    static let dirtPerSecond = 1.0 / (3 * 86400)
 
     /// 0 tok … 1 çok aç
     var hunger = 0.3
@@ -21,13 +23,20 @@ struct Needs: Equatable {
     var mood = 0.6
     /// En son ne zaman mama yedi
     var lastMeal: Date?
+    /// 0 tertemiz … 1 çok kirli
+    var dirt = 0.0
 
     var isHungry: Bool { hunger > Needs.hungryAt }
+    /// Çizimdeki kir seviyesi: 0 temiz … 3 çok kirli
+    var dirtLevel: Int { dirt < 0.3 ? 0 : dirt < 0.55 ? 1 : dirt < 0.8 ? 2 : 3 }
+
+    mutating func soil(_ amount: Double) { dirt = min(1, max(0, dirt + amount)) }
 
     mutating func advance(_ dt: Double) {
         guard dt > 0 else { return }
         hunger = min(1, hunger + dt * Needs.hungerPerSecond)
         mood = max(0, mood - dt * Needs.moodPerSecond)
+        dirt = min(1, dirt + dt * Needs.dirtPerSecond)
     }
 
     /// Uygulama kapalıyken (ya da Karamel gizliyken) geçen süre: acıkır ama çok sıkılmaz
@@ -35,6 +44,7 @@ struct Needs: Equatable {
         guard elapsed > 0 else { return }
         hunger = min(1, hunger + elapsed * Needs.hungerPerSecond)
         mood = max(min(mood, Needs.offlineMoodFloor), mood - elapsed * Needs.moodPerSecond)
+        dirt = min(1, dirt + elapsed * Needs.dirtPerSecond)
     }
 
     mutating func cheer(_ amount: Double) { mood = min(1, mood + amount) }
@@ -44,18 +54,20 @@ struct Needs: Equatable {
     // MARK: Kayıt
 
     private static let hungerKey = "needsHunger", moodKey = "needsMood", savedKey = "needsSavedAt",
-                       mealKey = "needsLastMeal"
+                       mealKey = "needsLastMeal", dirtKey = "needsDirt"
 
     func save(to d: UserDefaults, now: Date = Date()) {
         d.set(hunger, forKey: Needs.hungerKey)
         d.set(mood, forKey: Needs.moodKey)
         d.set(now.timeIntervalSince1970, forKey: Needs.savedKey)
         d.set(lastMeal?.timeIntervalSince1970, forKey: Needs.mealKey)
+        d.set(dirt, forKey: Needs.dirtKey)
     }
 
     static func load(from d: UserDefaults, now: Date = Date()) -> Needs {
         var n = Needs()
         n.lastMeal = (d.object(forKey: mealKey) as? Double).map { Date(timeIntervalSince1970: $0) }
+        n.dirt = min(1, max(0, d.double(forKey: dirtKey)))
         guard let h = d.object(forKey: hungerKey) as? Double,
               let m = d.object(forKey: moodKey) as? Double,
               let t = d.object(forKey: savedKey) as? Double else { return n }

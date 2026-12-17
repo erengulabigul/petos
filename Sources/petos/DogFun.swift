@@ -31,6 +31,7 @@ extension Dog {
         guard on != musicOn else { return }
         musicOn = on
         if on {
+            if focusing { return }   // odaklanırken dans etmez
             if state == .inBed {
                 guard bedMode != .sleep else { return }
                 bedMode = .happy; timer = 6
@@ -97,7 +98,7 @@ extension Dog {
         if danceTime >= danceLength || (!musicOn && !danceDemo) { finishDance() }
     }
 
-    private func finishDance() {
+    func finishDance() {
         lastDanceEnd = clock
         state = .sitting; timer = 2.5
         facing = danceDir
@@ -136,6 +137,7 @@ extension Dog {
     /// Sahibi bilgisayarın başına döndü (kilit açıldı / ekran uyandı). away: kaç saniye yoktu
     /// afterBreak: mola hatırlatmasından sonra mola verip döndü
     func welcome(away: Double, newYear: Bool = false, afterBreak: Bool = false) {
+        if focusing || state == .hiding { return }
         lastAttention = clock
         needs.cheer(min(0.3, 0.05 + away / 3600 * 0.08))
         diary.add(\.greets)

@@ -138,6 +138,12 @@ extension Dog {
         x = r.midX + facing * 4
         y = r.minY + BedArt.surfaceY
         timer -= dt
+        if focusing {
+            // odaklanırken mışıl mışıl uyur
+            if bedMode != .sleep && timer <= 0 { bedMode = .sleep }
+            if bedMode == .sleep { timer = max(timer, 5) }
+            return
+        }
 
         // sabah: kendi geldiyse kalkar
         if bedAuto && !isNight && !isEvening && bedMode != .sit && timer > 3 {

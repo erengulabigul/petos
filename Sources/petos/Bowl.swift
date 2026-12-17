@@ -9,7 +9,6 @@ enum BowlArt {
     static let rimRow = 6
 
     private static let cx = 13.0
-    private static let reds: [UInt32] = [0x7A1E1A, 0xA82C25, 0xD0453A, 0xEE7462, 0xF8A08E]
     private static let kibble: [UInt32] = [0x5A2E14, 0x8A4A22, 0xB56E36, 0xD39457]
     private static let outline: UInt32 = 0x1E120C
 
@@ -35,7 +34,38 @@ enum BowlArt {
         return y >= top && y <= Double(rimRow) + 1 && abs(x - cx) <= 10
     }
 
-    static func render(food: Int, frontOnly: Bool = false) -> NSImage {
+    private static let marks: [BowlMark: [String]] = [
+        .bone: ["X......X", ".XXXXXX.", "X......X"],
+        .paw: [".X.X.", "X.X.X", ".XXX.", ".XXX."],
+        .heart: ["XX.XX", "XXXXX", ".XXX.", "..X.."],
+    ]
+
+    /// Şu an kullanılan görünüm (uygulama ayarlardan belirler)
+    static var style = BowlStyle()
+    private struct Key: Hashable { var style: BowlStyle; var food: Int; var front: Bool }
+    private static var cache: [Key: NSImage] = [:]
+
+    /// food: 0 boş … 3 dolu
+    static func image(_ food: Int, style s: BowlStyle? = nil) -> NSImage {
+        let k = Key(style: s ?? style, food: min(3, max(0, food)), front: false)
+        if let img = cache[k] { return img }
+        let img = render(food: k.food, style: k.style)
+        cache[k] = img
+        return img
+    }
+
+    /// Kabın ön yüzü (Karamel yerken onun önüne çizilir)
+    static var front: NSImage {
+        let k = Key(style: style, food: 0, front: true)
+        if let img = cache[k] { return img }
+        let img = render(food: 0, frontOnly: true, style: style)
+        cache[k] = img
+        return img
+    }
+
+    static func render(food: Int, frontOnly: Bool = false, style: BowlStyle = BowlStyle()) -> NSImage {
+        let reds = style.color.furnitureRamp
+        let inner = darken(reds[0], 0.35)
         let w = gridW, h = gridH
         var px = [UInt32](repeating: 0, count: w * h)
         func get(_ x: Int, _ y: Int) -> UInt32 { x < 0 || y < 0 || x >= w || y >= h ? 0 : px[y * w + x] }
@@ -51,7 +81,7 @@ enum BowlArt {
                 guard inBowl(fx, fy) else { continue }
                 if inOpening(fx, fy) {
                     if frontOnly { continue }
-                    px[y * w + x] = fy < Double(rimRow) ? reds[0] : 0x4F1411     // iç gölge
+                    px[y * w + x] = fy < Double(rimRow) ? reds[0] : inner     // iç gölge
                     continue
                 }
                 // dış yüzey: soldan ışık, aşağı doğru koyulaşır
@@ -62,11 +92,18 @@ enum BowlArt {
                 px[y * w + x] = reds[i]
             }
         }
-        // ön yüzde küçük beyaz kemik
-        let by = 10
-        for (dx, dy) in [(-3, 0), (-2, 0), (-1, 0), (0, 0), (1, 0), (2, 0), (-4, -1), (-4, 1), (3, -1), (3, 1)] {
-            let X = Int(cx) + dx, Y = by + dy
-            if get(X, Y) != 0 { px[Y * w + X] = 0xFFF4DE }
+        // ön yüzde küçük beyaz resim (kemik, pati, kalp)
+        if let rows = marks[style.mark] {
+            let top = 9
+            // kalp kırmızı (kırmızı kapta beyaz), diğerleri beyaz
+            let ink: UInt32 = style.mark == .heart && style.color != .red ? 0xE8434F : 0xFFF4DE
+            for (j, row) in rows.enumerated() {
+                let ox = Int(cx) - row.count / 2
+                for (i, ch) in row.enumerated() where ch == "X" {
+                    let X = ox + i, Y = top + j
+                    if get(X, Y) != 0 { px[Y * w + X] = ink }
+                }
+            }
         }
         // dış çizgi
         var out = px
@@ -81,8 +118,6 @@ enum BowlArt {
         return makeImage(out, w: w, h: h, scale: scale)
     }
 
-    static let images: [NSImage] = (0...3).map { render(food: $0) }
-    static let front: NSImage = render(food: 0, frontOnly: true)
 }
 
 final class BowlController {
@@ -160,6 +195,9 @@ final class BowlController {
     }
 
     /// Doldur. Zaten doluysa da Karamel'e haber verir (acıktıysa gelip yer, tokken söyler).
+    /// Görünüm değişti: yeniden çiz
+    func restyle() { view.needsDisplay = true }
+
     func fill() {
         if food < 3 { food = 3 }
         onFill?()
@@ -177,7 +215,7 @@ final class BowlView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         guard let c = controller else { return }
         NSGraphicsContext.current?.imageInterpolation = .none
-        BowlArt.images[max(0, min(3, c.food))].draw(in: bounds)
+        BowlArt.image(c.food).draw(in: bounds)
     }
 
     override func mouseDown(with event: NSEvent) {

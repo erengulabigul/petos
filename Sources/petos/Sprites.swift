@@ -99,6 +99,8 @@ enum Mat: UInt8 {
     case none = 0, coat, coatFar, ear, nose, eye, shine, tongue, mouth, ball, hatRed, hatWhite
     // aksesuarlar
     case witch, gold, glass, lens, rim, blue, green, pink, purple, yellow, orange
+    /// çamur / toz lekesi
+    case mud
 }
 
 private let ramps: [Mat: [UInt32]] = [      // koyu, ana, açık, parlak
@@ -124,6 +126,7 @@ private let ramps: [Mat: [UInt32]] = [      // koyu, ana, açık, parlak
     .purple:  [0x4E2A78, 0x7A48B4, 0xA070DC, 0xC8A4F2],
     .yellow:  [0xB8860E, 0xEDBE2E, 0xF8D85A, 0xFFF0A0],
     .orange:  [0xA8480E, 0xE07824, 0xF49A44, 0xFCC07A],
+    .mud:     [0x4A2E1C, 0x6A462C, 0x7C5638, 0x8E6A48],
 ]
 private let outlineColor: UInt32 = 0x1E120C
 
@@ -678,6 +681,9 @@ enum Rig {
         // uzak bacaklar yakın bacaklardan siyah çizgiyle ayrılır; karına değen yerde sadece koyulaşır
         c.inkEdges(of: layerFarHind, against: [layerNearHind, layerNearFront])
         c.inkEdges(of: layerFarFront, against: [layerNearHind, layerNearFront])
+
+        // 4a) kir: gövdede çamur lekeleri, patilerde toz (kıyafet üstünü örter)
+        if look.dirt > 0 { drawDirt(look.dirt, p, &c) }
 
         // 4b) kıyafet (kafa ve kulak üstüne biner)
         if look.cloth != .none { drawCloth(look.cloth, look.clothColor.mat, p, ha, &c) }

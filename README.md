@@ -19,6 +19,11 @@ macOS için küçük bir masaüstü hayvanı. Karamel pencerelerin üstünde gez
 - **Doğum günü:** Doğum gününde (varsayılan: kurulduğu gün, ayarlardan değiştirilebilir) parti şapkası takar, yatağının yanında pasta olur, konfeti yağar, özel dansını yapıp yaşını söyler.
 - **Dolap:** Kazak, çizgili tişört, yağmurluk ya da süper kahraman pelerini; tasma, bandana ya da papyon (altı renk); yuvarlak gözlük / güneş gözlüğü. Menüden ya da ayarlardan önizlemeyle seçilir; fotoğraflarda da görünür.
 - **Lazer noktası:** İmlecin ucunda kırmızı bir nokta; Karamel kovalar, üstüne atlar ama nokta hep kaçar. Bir süre sonra yorulur.
+- **Saklambaç:** Bir pencerenin ya da ekran kenarının arkasına saklanır, yalnızca kuyruğu görünür. Kuyruğuna tıklayınca bulunur; bulamazsan bir süre sonra "Buradayım!" diye çıkar. Arada bir kendisi de oynamak ister.
+- **Odak modu:** Menüden 15 / 25 / 50 dakika. Karamel yatağında sessizce uyur, bildirimlerde havlamaz, mola hatırlatmaz; süre bitince uyanıp mola ister. Kalan süre menü çubuğunda görünür.
+- **Banyo ve tarama:** Kazdıkça ve zamanla tozlanır, üstünde lekeler belirir. Banyoda köpüklenir, silkelenip damlalar saçar, mis gibi olur; tarayınca da biraz temizlenir. Temizlik menüde yazar.
+- **Rozetler:** İlk ödül, yüz oyun, 7 gün üst üste mola, saklambaç dedektifi gibi 22 rozet. Yeni rozet kazanınca Karamel haber verir; menüdeki 🏅 Rozetler'de kazanılanlar tarihleriyle, kilitliler nasıl kazanılacağıyla yazar.
+- **Yatak ve kap:** Yatağın ve mama kabının rengi, minder deseni (düz, puantiyeli, çizgili, kemikli), kabın resmi (kemik, pati, kalp) seçilebilir; yatağın önüne Karamel'in adı yazılır.
 - **Günlük:** Menüdeki 📔 Günlük'te o gün neler yaptığınız yazar (oyun, mama, ödül, okşanma, uyku, numaralar, dans, karşılama, mola, fotoğraf) ve Karamel'in kısa bir notu. Son iki hafta saklanır.
 - **Güncelleme:** Yeni sürüm çıkınca menüde görünür, tek tıkla kurulup yeniden açılır.
 - **Okşama:** İmleci yavaşça üstünde gezdirince kuyruk sallar, kalpler çıkar.
@@ -87,6 +92,8 @@ Sürüm numarası `VERSION` dosyasından okunur. Derleme numarası commit sayıs
   `com.petos.debug.music` (object: `"1"` / `"0"`) müzik başladı / bitti der, `com.petos.debug.welcome`
   (object: dakika) karşılamayı, `com.petos.debug.photo` fotoğrafı dener. `com.petos.debug.laser` lazeri açıp kapatır,
   `com.petos.debug.birthday` doğum gününü, `com.petos.debug.breakReminder` / `breakDone` mola hatırlatmasını ve moladan dönüşü dener.
+  `com.petos.debug.hide` saklambacı, `com.petos.debug.bath` (object: `"dirty"` önce kirletir, `"brush"` tarar) banyoyu,
+  `com.petos.debug.focus` (object: dakika, varsayılan 0.25; `"stop"` bitirir) odak modunu dener.
   Bu tetikleyiciler yayın (release) sürümünde yoktur.
 - `PETOS_PREVIEW_DIR=/tmp/petos-onizleme swift test --filter PreviewTests` çizimlerin önizlemelerini üretir (`scenes.png`, `hats.png`, `wardrobe.png`, `decor.png`, `dance.png`, `photo.png`, `photo-birthday.png`, `menu.png`).
 
@@ -103,7 +110,11 @@ Sürüm numarası `VERSION` dosyasından okunur. Derleme numarası commit sayıs
 | `DogPlay.swift` | Oyuncaklar: getirme, kemirme ve gömme, sarılma, çekiştirme, ödülle öğrenme |
 | `DogFun.swift` | Müzikle dans, hoş geldin karşılaması, doğum günü, uyku sayacı |
 | `Laser.swift` | Lazer noktası: kovalama mantığı ve imleçteki nokta |
-| `Diary.swift` | Günlük: günlük sayılar, kayıt ve menüsü |
+| `Diary.swift` | Günlük: günlük sayılar, baştan beri toplamlar, kayıt ve menüsü |
+| `Badges.swift` | Rozetler: liste, kazanma, kayıt ve menüsü |
+| `HideSeek.swift` | Saklambaç (saklanma yerleri, kuyruktan bulma) ve odak modu |
+| `Grooming.swift` | Banyo ve tarama |
+| `Furniture.swift` | Yatak ve kap görünümleri, yatağa ad yazan küçük piksel yazı |
 | `Wardrobe.swift` | Şapkalar (Noel, cadı, parti, çiçek), tasma / bandana / papyon, gözlükler |
 | `Decor.swift`, `Photo.swift` | Yatak yanı süsleri (çam ağacı, kabak, çiçekler, pasta), kar, konfeti; fotoğraf kartı |
 | `FeatureGuide.swift` | Menüdeki "Neler yapabilir?" rehberi |
@@ -112,7 +123,7 @@ Sürüm numarası `VERSION` dosyasından okunur. Derleme numarası commit sayıs
 | `Sprites.swift` | İskelet (rig) tabanlı pixel-art köpek çizimi |
 | `Bark.swift` | Sentezlenen köpek sesleri (formant sentezi) |
 | `Toy.swift`, `ToyArt.swift` | Oyuncakların fiziği, pencereleri ve pixel-art çizimleri |
-| `Bed.swift`, `Bowl.swift` | Yatak, mama kabı |
+| `Bed.swift`, `Bowl.swift` | Yatak, mama kabı (renk ve desene göre çizilir) |
 | `Updater.swift` | GitHub'daki son sürümü denetleme, indirip kurma |
 | `HotKey.swift`, `SystemWatch.swift` | Genel kısayollar; mikrofon kullanımı ve sürüm bilgisi |
 | `tools/IconGen.swift` | Uygulama ikonunu sprite'tan üretir |

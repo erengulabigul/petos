@@ -64,6 +64,15 @@ KULLANIM
   yuvarlak gözlük ya da güneş gözlüğü.
 • Lazer noktası: 🐶 menüsü → Oyuncaklar → 🔴 Lazer noktası. Karamel kırmızı noktayı kovalar, üstüne atlar
   ama hiç yakalayamaz. Yorulunca bırakır; menüden tekrar tıklayınca da kapanır.
+• Saklambaç: 🐶 menüsü → 🙈 Saklambaç oyna. Karamel bir pencerenin ya da ekran kenarının arkasına
+  saklanır, yalnızca kuyruğu görünür. Kuyruğuna tıklayınca bulursun! Bulamazsan "Buradayım!" diye çıkar.
+• Odak modu: 🐶 menüsü → 🎯 Odak modu (15 / 25 / 50 dakika). Karamel sessizce uyur, havlamaz,
+  mola hatırlatmaz. Süre bitince uyanıp mola ister. Kalan süre menü çubuğunda 🐶 🎯 yanında yazar.
+• Banyo ve tarama: kazdıkça ve zamanla tozlanır. 🐶 menüsü → 🛁 Banyo yaptır (köpük, silkelenme,
+  mis gibi!) ya da 🪮 Tüylerini tara. Menünün üstünde 🫧 Temizlik yazar.
+• Rozetler: 🐶 menüsü → 🏅 Rozetler. Kazandıkların tarihleriyle, kilitliler nasıl kazanılacağıyla yazar.
+  Yeni bir rozet kazanınca Karamel haber verir.
+• Yatak ve kap: 🐶 menüsü → 🛏 Yatak ve kap. Renk, minder deseni, kabın resmi; yatağına adı yazılır.
 • Günlük: 🐶 menüsü → 📔 Günlük. Bugün neler yaptığınızı ve Karamel'in notunu yazar; önceki günler de orada.
 • Mama: Karamel acıkınca mama kabına gider. Kap boşsa bir kez ister ve yanında bekler.
   Kaba tıklayınca dolar, gelip yer. Dolu bir kap birkaç öğün yeter.
@@ -92,6 +101,7 @@ AYARLAR (🐶 menüsü → Ayarlar…)
 • Kısayollar (top at, gizle/göster). Seçtiğin kısayolu başka bir uygulama kullanıyorsa burada uyarı çıkar.
 • Tam ekranda görünmeme, ekran paylaşımında görünmeme
 • Dolap: kıyafet ve rengi, boynundaki aksesuar ve rengi, gözlük (önizlemeyle)
+• Yatak ve kap: renkler, minder deseni, yatağa ad yazılsın mı, kabın resmi (önizlemeyle)
 • Müzikle dans, mevsim süsleri (takvime göre / belirli bir mevsim / kapalı), yılbaşında kar, doğum günü
 • Yeni sürümleri denetleme (açıkken günde iki kez GitHub'a yeni sürüm var mı diye sorar)
 

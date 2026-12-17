@@ -9,6 +9,9 @@ extension Dog {
         if goal != nil { pursue(); return }
         guard let seg = currentSegment() else { fall(); return }
 
+        // odak modu: uyur
+        if focusing { focusRest(); return }
+
         // "Bekle" komutu: yerinden ayrılmaz
         if clock < stayUntil {
             state = Bool.random() ? .sitting : .idle
@@ -51,6 +54,17 @@ extension Dog {
         let bored = clock - lastAttention > 600 && mood < 0.35
         if bored, Double.random(in: 0..<1) < 0.3 {
             setGoal(.visit(["Benimle oyna!", "Sıkıldım...", "Top atar mısın?", "Hey! Buradayım!"].randomElement()!))
+            return
+        }
+        // keyfi yerindeyse arada bir saklambaç oynamak ister
+        if !isNight, !isEvening, mood > 0.45, carriedToy == nil, clock - lastHide > Dog.hideCooldown,
+           Double.random(in: 0..<1) < 0.01, startHide() {
+            return
+        }
+        // çok kirlendiyse arada bir söyler
+        if needs.dirtLevel >= 2, Double.random(in: 0..<1) < 0.03 {
+            startTrick(.scratch)
+            say(["Biraz kaşınıyorum… banyo? 🛁", "Tüylerim toz içinde!"].randomElement()!, for: 2.4)
             return
         }
 
@@ -318,6 +332,8 @@ extension Dog {
         case .bed:
             guard let r = bedRect?() else { return nil }
             return CGPoint(x: r.midX, y: r.minY + BedArt.surfaceY)
+        case .hide:
+            return hideApproach
         }
     }
 
@@ -341,12 +357,12 @@ extension Dog {
             switch g {
             case .fetch: stand = t.x - dir * 31
             case .digUp: stand = t.x - dir * 34
-            case .bowl: stand = t.x
+            case .bowl, .hide: stand = t.x
             case .laser: stand = t.x - dir * 24
             default: stand = t.x - dir * 50
             }
             let sx = min(max(stand, lo), hi)
-            if abs(sx - x) < (g == .bowl ? 6 : 12) && !ballFlying {
+            if abs(sx - x) < (g == .bowl || g == .hide ? 6 : 12) && !ballFlying {
                 reached(g, at: t)
             } else if abs(sx - x) >= 4 {
                 plan = nil
@@ -451,6 +467,8 @@ extension Dog {
             }
         case .bed:
             enterBed(auto: true)
+        case .hide:
+            enterHide()
         case .chase:
             facing = cursor().x >= x ? 1 : -1
             goal = nil
@@ -496,7 +514,16 @@ extension Dog {
             bowlCooldown = 120
             say("Mamaya ulaşamıyorum...", for: 2); onBark?(.whine)
         case .bed:
+            if focusing {
+                // yatağına ulaşamıyor: olduğu yerde uyur
+                goal = nil; leapTarget = nil; plan = nil
+                if platformID != nil { state = .sleeping; timer = 120 }
+                return
+            }
             say("Yatağıma gidemiyorum...", for: 2)
+        case .hide:
+            hideSpot = nil
+            say("Saklanacak yere gidemedim 😅", for: 2)
         case let .visit(msg):
             say(msg, for: 3)
         case .chase:

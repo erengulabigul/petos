@@ -94,6 +94,12 @@ final class Prefs: ObservableObject {
     @Published var eyewear: Eyewear { didSet { d.set(eyewear.rawValue, forKey: "eyewear"); changed() } }
     @Published var cloth: Cloth { didSet { d.set(cloth.rawValue, forKey: "cloth"); changed() } }
     @Published var clothColor: WearColor { didSet { d.set(clothColor.rawValue, forKey: "clothColor"); changed() } }
+    /// Yatak ve kap: renk, minder deseni, ad yazsın mı, kabın resmi
+    @Published var bedColor: WearColor { didSet { d.set(bedColor.rawValue, forKey: "bedColor"); changed() } }
+    @Published var bedPattern: CushionPattern { didSet { d.set(bedPattern.rawValue, forKey: "bedPattern"); changed() } }
+    @Published var bedName: Bool { didSet { d.set(bedName, forKey: "bedName"); changed() } }
+    @Published var bowlColor: WearColor { didSet { d.set(bowlColor.rawValue, forKey: "bowlColor"); changed() } }
+    @Published var bowlMark: BowlMark { didSet { d.set(bowlMark.rawValue, forKey: "bowlMark"); changed() } }
     /// Doğum günü (varsayılan: ilk kurulduğu gün)
     @Published var birthday: Date { didSet { d.set(birthday.timeIntervalSince1970, forKey: "birthday"); changed() } }
     /// Yılbaşında masaüstüne kar yağsın
@@ -128,6 +134,11 @@ final class Prefs: ObservableObject {
         eyewear = Eyewear(rawValue: get("eyewear", "")) ?? .none
         cloth = Cloth(rawValue: get("cloth", "")) ?? .none
         clothColor = WearColor(rawValue: get("clothColor", "")) ?? .blue
+        bedColor = WearColor(rawValue: get("bedColor", "")) ?? .blue
+        bedPattern = CushionPattern(rawValue: get("bedPattern", "")) ?? .plain
+        bedName = get("bedName", true)
+        bowlColor = WearColor(rawValue: get("bowlColor", "")) ?? .red
+        bowlMark = BowlMark(rawValue: get("bowlMark", "")) ?? .bone
         // ilk açılış günü kaydedilir: doğum günü varsayılan olarak o gün
         if defaults.object(forKey: "firstLaunch") == nil { defaults.set(Date().timeIntervalSince1970, forKey: "firstLaunch") }
         let first = defaults.double(forKey: "firstLaunch")
@@ -143,6 +154,9 @@ final class Prefs: ObservableObject {
     }
 
     var dayClock: DayClock { DayClock(bedtime: bedtime, wake: wake) }
+
+    var bedStyle: BedStyle { BedStyle(color: bedColor, pattern: bedPattern, name: bedName ? dogName : nil) }
+    var bowlStyle: BowlStyle { BowlStyle(color: bowlColor, mark: bowlMark) }
 
     private func changed() { onChange?() }
 }

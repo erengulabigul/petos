@@ -26,16 +26,47 @@ enum BedArt {
 
     // renkler
     private static let outline: UInt32 = 0x1E120C
-    private static let rim: [UInt32] = [0x243E7E, 0x3456A8, 0x4A78D6, 0x6A97EC, 0x8FB4F5]   // koyu → parlak
     private static let cushion: [UInt32] = [0xC9AF88, 0xDCC6A2, 0xF3E4C8, 0xFFF4DE]
 
     // ön duvardaki küçük pati izi
     private static let paw = [" X X ", "X X X", " XXX ", " XXX "]
+    // minderdeki kemik deseni
+    private static let bone = ["X....X", "XXXXXX", "X....X"]
 
-    static let back: NSImage = render(front: false)
-    static let front: NSImage = render(front: true)
+    /// Şu an kullanılan görünüm (uygulama ayarlardan belirler)
+    static var style = BedStyle()
+    private static var cache: [BedStyle: (back: NSImage, front: NSImage)] = [:]
 
-    private static func render(front wantFront: Bool) -> NSImage {
+    static var back: NSImage { images(style).back }
+    static var front: NSImage { images(style).front }
+
+    static func images(_ s: BedStyle) -> (back: NSImage, front: NSImage) {
+        if let c = cache[s] { return c }
+        let r = (render(front: false, s), render(front: true, s))
+        cache[s] = r
+        return r
+    }
+
+    /// Minder deseni bu pikselde mi
+    private static func patternAt(_ x: Int, _ y: Int, _ p: CushionPattern) -> Bool {
+        switch p {
+        case .plain: return false
+        case .dots:
+            let shift = (y / 4) % 2 == 0 ? 0 : 5
+            return y % 4 < 2 && (x + shift) % 10 < 2
+        case .stripes:
+            return (x + y) % 8 < 2
+        case .bones:
+            let row = y / 5, ox = (row % 2 == 0 ? 2 : 8)
+            let lx = ((x - ox) % 12 + 12) % 12, ly = y - row * 5 - 1
+            guard lx < 6, ly >= 0, ly < 3 else { return false }
+            let line = Array(bone[ly])
+            return line[lx] == "X"
+        }
+    }
+
+    static func render(front wantFront: Bool, _ style: BedStyle) -> NSImage {
+        let rim = style.color.furnitureRamp
         let w = gridW, h = gridH
         var px = [UInt32?](repeating: nil, count: w * h)
         func inside(_ x: Int, _ y: Int) -> Bool { outer(Double(x) + 0.5, Double(y) + 0.5) }
@@ -53,6 +84,9 @@ enum BedArt {
                         let shadow = !open(x, y - 1) || !open(x, y - 2)
                         let dy = (Double(y) + 0.5 - cy) / 6.5
                         c = shadow ? cushion[0] : (dy < -0.2 ? cushion[1] : (abs(dy) < 0.35 ? cushion[3] : cushion[2]))
+                        if !shadow, patternAt(x, y, style.pattern) {
+                            c = dy < -0.2 ? rim[2] : rim[3]   // desen yatağın renginde
+                        }
                     } else if !front {
                         // arka kenar: üst kısmı parlak
                         let top = !inside(x, y - 1) || !inside(x, y - 2)
@@ -76,11 +110,29 @@ enum BedArt {
             }
         }
         if wantFront {
-            // ön duvarın ortasına pati izi
-            for (j, row) in paw.enumerated() {
-                for (i, ch) in row.enumerated() where ch == "X" {
-                    let x = Int(cx) - 2 + i, y = 21 + j
-                    if px[y * w + x] != nil { px[y * w + x] = cushion[3] }
+            let name = style.name?.trimmingCharacters(in: .whitespaces) ?? ""
+            let text = PixelFont.pixels(name, maxWidth: 56)
+            if !text.points.isEmpty {
+                // ön duvara adı: açık renk harfler, altlarında koyu gölge
+                let ox = Int(cx) - (text.width + 1) / 2, oy = 21
+                let set = Set(text.points.map { ($0.0 + ox) * 100 + $0.1 + oy })
+                for (tx, ty) in text.points {
+                    let x = tx + ox, y = ty + oy + 1
+                    if y < h, !set.contains(x * 100 + y), px[y * w + x] != nil, px[y * w + x] != outline {
+                        px[y * w + x] = rim[0]
+                    }
+                }
+                for (tx, ty) in text.points {
+                    let x = tx + ox, y = ty + oy
+                    if x >= 0, x < w, y >= 0, y < h, px[y * w + x] != nil { px[y * w + x] = cushion[3] }
+                }
+            } else {
+                // ön duvarın ortasına pati izi
+                for (j, row) in paw.enumerated() {
+                    for (i, ch) in row.enumerated() where ch == "X" {
+                        let x = Int(cx) - 2 + i, y = 21 + j
+                        if px[y * w + x] != nil { px[y * w + x] = cushion[3] }
+                    }
                 }
             }
         }
@@ -106,6 +158,8 @@ final class BedController {
     private let view: BedView
     /// Karamel yatakta mı (öyleyse ön duvarı DogView çizer)
     var occupied = false { didSet { view.needsDisplay = true } }
+    /// Görünüm değişti: yeniden çiz
+    func restyle() { view.needsDisplay = true }
 
     /// Kullanıcı menüden gösterdi mi
     var visible: Bool {

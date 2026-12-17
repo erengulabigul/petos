@@ -14,14 +14,50 @@ struct DayLog: Codable, Equatable {
     var breaks = 0      // hatırlatmadan sonra verilen molalar
     var photos = 0
     var learned = 0
+    var focus = 0       // tamamlanan odak oturumları
+    var focusMinutes = 0
+    var found = 0       // saklambaçta bulundu
+    var hides = 0       // saklambaçta saklandı
+    var baths = 0
+    var brushes = 0
+    var dressups = 0    // dolaptan bir şey giydi
+    var parties = 0     // doğum günü kutlaması
 
     var isEmpty: Bool { self == DayLog() || (self == DayLog(sleep: sleep) && sleep < 60) }
+
+    /// Bütün sayıların adları ve yolları (toplama ve okuma için)
+    static let counters: [(String, WritableKeyPath<DayLog, Int>)] = [
+        ("plays", \.plays), ("meals", \.meals), ("treats", \.treats), ("pets", \.pets), ("tricks", \.tricks),
+        ("commands", \.commands), ("dances", \.dances), ("greets", \.greets), ("breaks", \.breaks),
+        ("photos", \.photos), ("learned", \.learned), ("focus", \.focus), ("focusMinutes", \.focusMinutes),
+        ("found", \.found), ("hides", \.hides), ("baths", \.baths), ("brushes", \.brushes),
+        ("dressups", \.dressups), ("parties", \.parties),
+    ]
+
+    static func + (a: DayLog, b: DayLog) -> DayLog {
+        var r = a
+        for (_, kp) in counters { r[keyPath: kp] += b[keyPath: kp] }
+        r.sleep += b.sleep
+        return r
+    }
+}
+
+extension DayLog {
+    /// Eski sürümlerin kayıtlarında yeni alanlar yok: eksikler 0 sayılır
+    init(from decoder: Decoder) throws {
+        let d = try decoder.singleValueContainer().decode([String: Double].self)
+        self.init()
+        for (name, kp) in DayLog.counters { self[keyPath: kp] = Int(d[name] ?? 0) }
+        sleep = d["sleep"] ?? 0
+    }
 }
 
 /// Karamel'in günlüğü: son iki haftanın her günü için sayılar. UserDefaults'ta JSON olarak saklanır.
 struct Diary: Equatable {
     static let keepDays = 14
     var days: [String: DayLog] = [:]
+    /// Baştan beri toplam (rozetler için; günler silinse de kalır)
+    var totals = DayLog()
 
     static func key(_ d: Date, calendar: Calendar = .current) -> String {
         let c = calendar.dateComponents([.year, .month, .day], from: d)
@@ -35,6 +71,7 @@ struct Diary: Equatable {
         var l = days[k] ?? DayLog()
         l[keyPath: kp] += n
         days[k] = l
+        totals[keyPath: kp] += n
         prune(now: d)
     }
 
@@ -43,6 +80,19 @@ struct Diary: Equatable {
         var l = days[k] ?? DayLog()
         l.sleep += seconds
         days[k] = l
+        totals.sleep += seconds
+    }
+
+    /// Kaç gün üst üste mola verildi (bugün henüz verilmediyse dünden geriye sayar)
+    func breakStreak(now: Date = Date(), calendar: Calendar = .current) -> Int {
+        var day = now
+        if log(on: day).breaks == 0 { day = calendar.date(byAdding: .day, value: -1, to: day) ?? day }
+        var n = 0
+        while log(on: day).breaks > 0, n < Diary.keepDays {
+            n += 1
+            day = calendar.date(byAdding: .day, value: -1, to: day) ?? day
+        }
+        return n
     }
 
     private mutating func prune(now: Date) {
@@ -55,12 +105,21 @@ struct Diary: Equatable {
 
     func save(to d: UserDefaults) {
         if let data = try? JSONEncoder().encode(days) { d.set(data, forKey: "diary") }
+        if let data = try? JSONEncoder().encode(totals) { d.set(data, forKey: "diaryTotals") }
     }
 
     static func load(from d: UserDefaults) -> Diary {
-        guard let data = d.data(forKey: "diary"), let days = try? JSONDecoder().decode([String: DayLog].self, from: data)
-        else { return Diary() }
-        return Diary(days: days)
+        var diary = Diary()
+        if let data = d.data(forKey: "diary"), let days = try? JSONDecoder().decode([String: DayLog].self, from: data) {
+            diary.days = days
+        }
+        if let data = d.data(forKey: "diaryTotals"), let t = try? JSONDecoder().decode(DayLog.self, from: data) {
+            diary.totals = t
+        } else {
+            // toplam henüz yok (eski sürüm): günlükteki günlerden başla
+            diary.totals = diary.days.values.reduce(DayLog(), +)
+        }
+        return diary
     }
 
     // MARK: Yazı
@@ -80,6 +139,11 @@ struct Diary: Equatable {
         if l.greets > 0 { out.append("👋 seni \(l.greets) kez karşıladım") }
         if l.breaks > 0 { out.append("☕ \(l.breaks) mola verdin") }
         if l.photos > 0 { out.append("📷 \(l.photos) fotoğrafım çekildi") }
+        if l.focus > 0 { out.append("🎯 \(l.focus) kez odaklandık (\(l.focusMinutes) dk)") }
+        if l.found > 0 { out.append("🙈 saklambaçta beni \(l.found) kez buldun") }
+        if l.baths > 0 { out.append("🛁 banyo yaptım, mis gibiyim") }
+        if l.brushes > 0 { out.append("🪮 \(l.brushes) kez tarandım") }
+        if l.parties > 0 { out.append("🎂 doğum günü partim vardı!") }
         return out
     }
 

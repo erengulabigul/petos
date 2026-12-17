@@ -17,6 +17,9 @@ extension Dog {
         case .inBed:
             commandInBed(c)
             return
+        case .hiding:
+            comeOut(found: false, text: "Tamam, çıktım!")
+            return
         case .tugging:
             endTug(dogKeeps: true)
         default:
@@ -121,7 +124,7 @@ extension Dog {
     }
 
     private func cursorShaken() {
-        guard goal == nil || goal == .chase else { return }
+        guard !focusing, goal == nil || goal == .chase else { return }
         switch state {
         case .idle, .walking, .sitting, .petted, .trick: break
         case .sleeping: if Bool.random() { return }
@@ -235,6 +238,7 @@ extension Dog {
 
     /// Bir bildirim geldi
     func notified() {
+        guard !focusing else { return }   // odaklanırken havlamaz
         switch state {
         case .inBed:
             guard bedMode != .sleep else { return }
@@ -261,8 +265,10 @@ extension Dog {
         case .inBed:
             bedMode = .sit; timer = 4
             say(msg, for: 4); onBark?(.whine)
-        case .held, .eating, .snacking, .dancing, .tugging, .airborne, .climbing:
+        case .held, .eating, .snacking, .dancing, .tugging, .airborne, .climbing, .grooming:
             say(msg, for: 3)
+        case .hiding:
+            comeOut(found: false, text: msg)
         default:
             if goal != nil && goal != .chase { say(msg, for: 3); return }
             // önce kendisi gerinir ve esner, sonra yanına gelip mola ister
@@ -283,6 +289,11 @@ extension Dog {
     /// Köpeğe tıklanınca: bazen havlar ve zıplar, bazen adını söyler, bazen kuyruk sallar.
     func poke() {
         lastAttention = clock
+        if state == .hiding { comeOut(found: true); return }
+        if focusing {
+            say(["Şşş... odaklanıyoruz 🤫", "Şşş! 🤫"].randomElement()!, for: 1.8)
+            return
+        }
         needs.cheer(0.03)
         if state == .inBed { pokeInBed(); return }
         if state == .sleeping {
@@ -321,6 +332,8 @@ extension Dog {
 
     func grab() {
         lastAttention = clock
+        if state == .hiding { hideSpot = nil; diary.add(\.found) }   // kuyruğundan yakalandı
+        pendingGroom = nil
         leaveBed()
         stopEating()
         if state == .tugging { endTug(dogKeeps: true) }

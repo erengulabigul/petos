@@ -238,6 +238,112 @@ final class PreviewTests: XCTestCase {
         try png(Photo.render(dog: d, name: "Karamel", decor: .pumpkin), "photo-halloween.png")
     }
 
+    /// Kir seviyeleri, banyo, tarama, saklambaç
+    func testRenderCare() throws {
+        guard let dir = ProcessInfo.processInfo.environment["PETOS_PREVIEW_DIR"] else {
+            throw XCTSkip("önizleme istenmedi")
+        }
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        let win = CGRect(x: 520, y: 500, width: 500, height: 362)
+        let world = World()
+        world.load(screens: [WorldTests.screen], windows: [WindowInfo(id: 9, frame: win)], primaryHeight: 900)
+        typealias Setup = (Dog) -> Void
+        func groom(_ g: Groom, _ t: Double) -> Setup {
+            { d in d.platformID = -1; d.startGroom(g); d.groomTime = t; d.anim = t; d.speech = nil
+                if g == .bath, t >= Dog.bathShake { d.needs.dirt = 0 } }
+        }
+        func hide(_ dir: CGFloat, edge: Bool = false) -> Setup {
+            { d in
+                d.platformID = -1
+                let spot = edge
+                    ? HideSpot(window: nil, frame: WorldTests.screen.frame, dir: dir, edgeX: dir > 0 ? 1440 : 0, groundID: -1, groundY: 860)
+                    : HideSpot(window: 9, frame: win, dir: dir, edgeX: dir > 0 ? win.minX : win.maxX, groundID: -1, groundY: 860)
+                d.hideSpot = spot
+                d.enterHide()
+                d.x = d.hideX
+                d.speech = nil
+            }
+        }
+        let scenes: [(String, Setup)] = [
+            ("temiz", { d in d.needs.dirt = 0 }), ("tozlu", { d in d.needs.dirt = 0.4 }),
+            ("kirli", { d in d.needs.dirt = 0.7 }), ("çok kirli", { d in d.needs.dirt = 0.95 }),
+            ("banyo: köpük", groom(.bath, 2.6)), ("banyo: silkelenme", groom(.bath, 4.7)),
+            ("banyo: parıltı", groom(.bath, 6.3)), ("tarama", groom(.brush, 1.4)),
+            ("pencere arkası →", hide(1)), ("pencere arkası ←", hide(-1)),
+            ("ekran kenarı ←", hide(-1, edge: true)), ("ekran kenarı →", hide(1, edge: true)),
+        ]
+        let cell = NSSize(width: 280, height: 200), z: CGFloat = 2, cols = 4
+        let rows = (scenes.count + cols - 1) / cols
+        let out = NSImage(size: NSSize(width: cell.width * CGFloat(cols) * z, height: cell.height * CGFloat(rows) * z))
+        out.lockFocus()
+        NSColor(srgbRed: 0.93, green: 0.95, blue: 0.97, alpha: 1).setFill()
+        NSRect(origin: .zero, size: out.size).fill()
+        NSGraphicsContext.current?.imageInterpolation = .none
+        for (i, sc) in scenes.enumerated() {
+            let dog = Dog(world: world)
+            dog.x = 400; dog.y = 860
+            dog.needs.dirt = 0.7
+            dog.state = .idle; dog.platformID = -1
+            sc.1(dog)
+            let o = NSPoint(x: CGFloat(i % cols) * cell.width * z, y: CGFloat(rows - 1 - i / cols) * cell.height * z)
+            // örtüyü (pencere) gri kutu olarak göster
+            if let cv = dog.hideCover {
+                let c = dog.center
+                let r = NSRect(x: cell.width / 2 + cv.minX - c.x, y: cell.height / 2 - (cv.maxY - c.y), width: cv.width, height: cv.height)
+                    .intersection(NSRect(origin: .zero, size: cell))
+                NSColor(white: 0.82, alpha: 1).setFill()
+                NSRect(x: o.x + r.minX * z, y: o.y + r.minY * z, width: r.width * z, height: r.height * z).fill()
+            }
+            let v = DogView(frame: NSRect(origin: .zero, size: cell))
+            v.dog = dog
+            let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds)!
+            v.cacheDisplay(in: v.bounds, to: rep)
+            let img = NSImage(size: cell); img.addRepresentation(rep)
+            img.draw(in: NSRect(x: o.x, y: o.y, width: cell.width * z, height: cell.height * z))
+            label(sc.0, at: NSPoint(x: o.x + 10, y: o.y + 10))
+        }
+        out.unlockFocus()
+        let data = NSBitmapImageRep(data: out.tiffRepresentation!)!.representation(using: .png, properties: [:])!
+        try data.write(to: URL(fileURLWithPath: dir).appendingPathComponent("care.png"))
+    }
+
+    /// Yatak ve kap dolabı: renkler, desenler, yatağa yazılan ad
+    func testRenderFurniture() throws {
+        guard let dir = ProcessInfo.processInfo.environment["PETOS_PREVIEW_DIR"] else {
+            throw XCTSkip("önizleme istenmedi")
+        }
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        let beds: [BedStyle] = [
+            BedStyle(), BedStyle(color: .blue, pattern: .plain, name: "Karamel"),
+            BedStyle(color: .red, pattern: .dots, name: "Pamuk"), BedStyle(color: .green, pattern: .stripes, name: "Çiğdem"),
+            BedStyle(color: .pink, pattern: .bones, name: "Şöförİğ"), BedStyle(color: .purple, pattern: .dots, name: "Max"),
+            BedStyle(color: .yellow, pattern: .bones, name: "Boncuk 2"),
+        ]
+        let bowls: [BowlStyle] = WearColor.allCases.enumerated().map { i, c in
+            BowlStyle(color: c, mark: BowlMark.allCases[i % BowlMark.allCases.count])
+        }
+        let z: CGFloat = 3
+        let out = NSImage(size: NSSize(width: 4 * (74 * z + 20) + 20, height: 2 * (28 * z + 20) + 15 * z * 2 + 60))
+        out.lockFocus()
+        NSColor(srgbRed: 0.93, green: 0.95, blue: 0.97, alpha: 1).setFill()
+        NSRect(origin: .zero, size: out.size).fill()
+        NSGraphicsContext.current?.imageInterpolation = .none
+        for (i, b) in beds.enumerated() {
+            let r = NSRect(x: 10 + CGFloat(i % 4) * (74 * z + 20), y: out.size.height - CGFloat(i / 4 + 1) * (28 * z + 20),
+                           width: 74 * z, height: 28 * z)
+            let imgs = BedArt.images(b)
+            imgs.back.draw(in: r)
+            imgs.front.draw(in: r)
+        }
+        for (i, b) in bowls.enumerated() {
+            let r = NSRect(x: 10 + CGFloat(i) * (26 * z + 30), y: 10, width: 26 * z, height: 15 * z)
+            BowlArt.image(i % 4, style: b).draw(in: r)
+        }
+        out.unlockFocus()
+        let data = NSBitmapImageRep(data: out.tiffRepresentation!)!.representation(using: .png, properties: [:])!
+        try data.write(to: URL(fileURLWithPath: dir).appendingPathComponent("furniture.png"))
+    }
+
     /// Fotoğraf kartı, çam ağacı, dans kareleri ve menü rehberinin bir benzeri
     func testRenderFun() throws {
         guard let dir = ProcessInfo.processInfo.environment["PETOS_PREVIEW_DIR"] else {
