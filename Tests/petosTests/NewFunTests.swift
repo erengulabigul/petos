@@ -235,7 +235,7 @@ final class NewFunTests: XCTestCase {
                      Look(cloth: .sweater), Look(cloth: .tshirt), Look(cloth: .raincoat), Look(cloth: .cape)] {
             let img = Sprites.image(.stand(0), look: look)
             XCTAssertEqual(img.size, plain.size)
-            XCTAssertNotEqual(img.tiffRepresentation, plain.tiffRepresentation, "\(look) görünmeli")
+            XCTAssertNotEqual(img.testPixels, plain.testPixels, "\(look) görünmeli")
         }
         for hat in [HatStyle.santa, .witch, .party, .flower] {
             let img = Sprites.image(.sit(0), look: Look(hat: hat))
@@ -249,7 +249,7 @@ final class NewFunTests: XCTestCase {
             XCTAssertTrue(cloth.colorable)
             let blue = Sprites.image(.stand(0), look: Look(cloth: cloth, clothColor: .blue))
             let red = Sprites.image(.stand(0), look: Look(cloth: cloth, clothColor: .red))
-            XCTAssertNotEqual(blue.tiffRepresentation, red.tiffRepresentation, "\(cloth) seçilen rengi kullanmalı")
+            XCTAssertNotEqual(blue.testPixels, red.testPixels, "\(cloth) seçilen rengi kullanmalı")
         }
     }
     #endif
@@ -258,11 +258,11 @@ final class NewFunTests: XCTestCase {
     func testDecorArtAndPhotoWithCake() {
         for k in [DecorKind.tree, .pumpkin, .flowers, .cake] {
             XCTAssertEqual(k.frames.count, 2)
-            XCTAssertNotEqual(k.frames[0].tiffRepresentation, k.frames[1].tiffRepresentation, "\(k) kıpırdamalı")
+            XCTAssertNotEqual(k.frames[0].testPixels, k.frames[1].testPixels, "\(k) kıpırdamalı")
         }
         dog.look = Look(hat: .party, neck: .bowtie)
         let img = Photo.render(dog: dog, name: "Karamel", decor: .cake)
-        XCTAssertNotNil(img.tiffRepresentation)
+        XCTAssertNotNil(img.testPixels)
     }
     #endif
 }

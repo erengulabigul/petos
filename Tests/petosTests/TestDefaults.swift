@@ -1,5 +1,9 @@
 import XCTest
 import Foundation
+@testable import petos
+#if canImport(AppKit)
+import AppKit
+#endif
 
 extension XCTestCase {
     /// Teste özel geçici ayar deposu. Ad bir dosya yolu olduğu için ayarlar ~/Library/Preferences'a değil
@@ -12,5 +16,16 @@ extension XCTestCase {
             try? FileManager.default.removeItem(atPath: path + ".plist")
         }
         return d
+    }
+}
+
+/// Resmin piksellerini karşılaştırmak için (Mac'te TIFF verisi, Windows'ta piksel dizisi)
+extension PetImage {
+    var testPixels: Data? {
+        #if canImport(AppKit)
+        return tiffRepresentation
+        #else
+        return px.withUnsafeBytes { Data($0) }
+        #endif
     }
 }

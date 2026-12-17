@@ -132,7 +132,7 @@ final class FunTests: XCTestCase {
         let img = Photo.render(dog: dog, name: "Karamel", bed: nil, bowl: nil, decor: .tree, snow: true)
         XCTAssertEqual(img.size, NSSize(width: Photo.size.width * Photo.zoom, height: Photo.size.height * Photo.zoom))
         XCTAssertEqual(dog.speech, "Hav!", "fotoğraf çekerken balonu geri koymalı")
-        XCTAssertNotNil(img.tiffRepresentation)
+        XCTAssertNotNil(img.testPixels)
     }
     #endif
 

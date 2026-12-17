@@ -283,13 +283,13 @@ final class CareGameTests: XCTestCase {
         let named = BedArt.images(BedStyle(color: .pink, pattern: .bones, name: "Karamel"))
         XCTAssertEqual(plain.back.size, BedArt.size)
         XCTAssertEqual(named.front.size, BedArt.size)
-        XCTAssertNotEqual(plain.front.tiffRepresentation, named.front.tiffRepresentation)
-        XCTAssertNotEqual(plain.back.tiffRepresentation, named.back.tiffRepresentation)
+        XCTAssertNotEqual(plain.front.testPixels, named.front.testPixels)
+        XCTAssertNotEqual(plain.back.testPixels, named.back.testPixels)
         for m in BowlMark.allCases {
             XCTAssertEqual(BowlArt.image(2, style: BowlStyle(color: .green, mark: m)).size, BowlArt.size)
         }
-        XCTAssertNotEqual(BowlArt.image(3, style: BowlStyle()).tiffRepresentation,
-                          BowlArt.image(3, style: BowlStyle(color: .blue)).tiffRepresentation)
+        XCTAssertNotEqual(BowlArt.image(3, style: BowlStyle()).testPixels,
+                          BowlArt.image(3, style: BowlStyle(color: .blue)).testPixels)
     }
     #endif
 
