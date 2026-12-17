@@ -5,17 +5,24 @@ extension Dog {
 
     // MARK: - Mama
 
-    /// Kap dolduruldu
+    /// Kap dolduruldu (ya da dolu kaba tıklandı)
     func bowlFilled() {
         lastAttention = clock
         needs.cheer(0.05)
         bowlCooldown = 0
         if goal == .bowl, state == .sitting {
             timer = 0.1          // kabın yanında bekliyordu
-        } else if hunger > 0.35, goal == nil, [.idle, .walking, .sitting, .sleeping, .trick, .lying].contains(state) {
+            return
+        }
+        guard goal == nil, [.idle, .walking, .sitting, .sleeping, .trick, .lying, .petted].contains(state) else { return }
+        if hunger > Needs.fullAt {
+            // biraz bile acıktıysa davet edilince gelip yer
             say(["Mama!", "Hav! Mama!"].randomElement()!, for: 1.2)
             onBark?(.single)
             setGoal(.bowl)
+        } else {
+            say(["Tokum, sonra yerim! 🍖", "Teşekkürler! Karnım tok."].randomElement()!, for: 2.2)
+            onBark?(.small)
         }
     }
 

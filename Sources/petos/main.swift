@@ -324,7 +324,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         loginMenuItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
         updateStatusLines()
         guideItem.submenu = guide.menu(guideSections())
-        diaryItem.submenu = diaryMenu.menu(dog.diary, name: name)
+        diaryItem.submenu = diaryMenu.menu(dog.diary, name: name, hungry: dog.needs.isHungry)
         wardrobeItem.submenu = wardrobeMenu()
         laserItem.state = dog.laserOn ? .on : .off
         if let r = updater.available {
@@ -787,7 +787,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
                 F(emoji: "📔", title: "Günlük",
                   text: "Gün içinde neler yaptığınızı yazar: oyun, mama, uyku, mola…\n🐶 menüsü → Günlük. Son iki hafta saklanır.",
                   action: show { [unowned self] in
-                      dog.say(Diary.note(dog.diary.log(), hour: Calendar.current.component(.hour, from: Date())), for: 4)
+                      dog.say(Diary.note(dog.diary.log(), hour: Calendar.current.component(.hour, from: Date()),
+                                         hungry: dog.needs.isHungry), for: 4)
                       dog.onBark?(.small)
                   }),
                 F(emoji: "👕", title: "Dolap",

@@ -89,14 +89,14 @@ struct Diary: Equatable {
         return m % 60 == 0 ? "\(m / 60) saat" : "\(m / 60) sa \(m % 60) dk"
     }
 
-    /// Karamel'in o gün için kısa notu
-    static func note(_ l: DayLog, hour: Int = 12) -> String {
+    /// Karamel'in o gün için kısa notu. hungry: şu an aç mı (yalnızca bugün için; açken mama ister)
+    static func note(_ l: DayLog, hour: Int = 12, hungry: Bool = false) -> String {
+        if hungry { return l.meals == 0 ? "Karnım acıktı, mama kabım nerede? 🥺" : "Yine acıktım! 🍖" }
         if l.isEmpty { return "Sakin bir gün... Benimle oynar mısın?" }
         var parts: [String] = []
         if l.plays >= 5 { parts.append("Bugün çok oynadık, bayıldım!") } else if l.plays > 0 { parts.append("Biraz oynadık.") }
         if l.pets >= 5 { parts.append("Bol bol sevildim 💕") }
         if l.breaks > 0 { parts.append("Mola verdin, aferin sana!") }
-        if l.meals == 0 && hour >= 14 { parts.append("Hiç mama yemedim... 🥺") }
         if l.sleep > 3 * 3600 { parts.append("Uykumu da aldım.") }
         if l.learned > 0 { parts.append("Yeni şeyler öğrendim!") }
         if parts.isEmpty { parts.append("Güzel bir gündü.") }
@@ -129,21 +129,21 @@ final class DiaryMenu: NSObject {
         return i
     }
 
-    private func fill(_ m: NSMenu, _ l: DayLog, hour: Int) {
+    private func fill(_ m: NSMenu, _ l: DayLog, hour: Int, hungry: Bool = false) {
         let note = NSFont(descriptor: NSFont.menuFont(ofSize: 0).fontDescriptor.withSymbolicTraits(.italic), size: 0)
             ?? .menuFont(ofSize: 0)
-        m.addItem(item("“\(Diary.note(l, hour: hour))”", font: note, color: .secondaryLabelColor))
+        m.addItem(item("“\(Diary.note(l, hour: hour, hungry: hungry))”", font: note, color: .secondaryLabelColor))
         for line in Diary.lines(l) { m.addItem(item(line)) }
     }
 
-    func menu(_ diary: Diary, name: String, now: Date = Date()) -> NSMenu {
+    func menu(_ diary: Diary, name: String, hungry: Bool = false, now: Date = Date()) -> NSMenu {
         let m = NSMenu()
         m.autoenablesItems = false
         let hour = Calendar.current.component(.hour, from: now)
         let header = NSMenuItem(title: "\(Turkish.genitive(name)) günlüğü — Bugün", action: nil, keyEquivalent: "")
         header.isEnabled = false
         m.addItem(header)
-        fill(m, diary.log(on: now), hour: hour)
+        fill(m, diary.log(on: now), hour: hour, hungry: hungry)
         let todayKey = Diary.key(now)
         let past = diary.days.keys.filter { $0 < todayKey }.sorted(by: >)
         let nonEmpty = past.filter { !(diary.days[$0]?.isEmpty ?? true) }

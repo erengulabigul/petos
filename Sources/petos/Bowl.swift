@@ -159,9 +159,9 @@ final class BowlController {
         UserDefaults.standard.set(Double(panel.frame.minY), forKey: "bowlY")
     }
 
+    /// Doldur. Zaten doluysa da Karamel'e haber verir (acıktıysa gelip yer, tokken söyler).
     func fill() {
-        guard food < 3 else { return }
-        food = 3
+        if food < 3 { food = 3 }
         onFill?()
     }
 }

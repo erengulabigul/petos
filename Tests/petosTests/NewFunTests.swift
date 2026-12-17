@@ -88,6 +88,14 @@ final class DiaryTests: XCTestCase {
         XCTAssertTrue(Diary.dayTitle(Diary.key(date(12, 10)), today: date(12, 17)).contains("10 Aralık"))
     }
 
+    func testNoteComplainsAboutFoodOnlyWhenHungry() {
+        var l = DayLog()
+        l.plays = 2
+        XCTAssertFalse(Diary.note(l, hour: 20, hungry: false).contains("mama"), "tokken mama istememeli")
+        XCTAssertFalse(Diary.note(l, hour: 20, hungry: false).contains("yemedim"))
+        XCTAssertTrue(Diary.note(l, hour: 9, hungry: true).contains("acıkt"))
+    }
+
     func testMenuShowsTodayAndPastDays() {
         var d = Diary()
         d.add(\.plays, 2, on: date(12, 15))
@@ -199,6 +207,23 @@ final class NewFunTests: XCTestCase {
         dog.state = .sleeping; dog.timer = 200
         run(seconds: 65)
         XCTAssertGreaterThanOrEqual(dog.diary.log().sleep, 60)
+    }
+
+    func testFillingFullBowlWhenFullSaysSoAndWhenPeckishEats() {
+        let bowl = CGRect(x: 700, y: 830, width: 48, height: 30)
+        var food = 3
+        dog.bowlRect = { bowl }
+        dog.bowlFood = { food }
+        dog.eatFood = { food -= 1 }
+        dog.hunger = 0.1
+        dog.bowlFilled()
+        XCTAssertNil(dog.goal, "tokken kaba gitmemeli")
+        XCTAssertTrue(dog.speech?.contains("ok") ?? false, "tok olduğunu söylemeli: \(dog.speech ?? "-")")
+        dog.hunger = 0.4
+        dog.bowlFilled()
+        XCTAssertEqual(dog.goal, .bowl, "biraz acıktıysa davet edilince gelmeli")
+        XCTAssertTrue(run(seconds: 30) { self.dog.state == .eating }, "gelip yemeli")
+        XCTAssertEqual(dog.diary.log().meals, 1)
     }
 
     func testLooksKeepImageSize() {

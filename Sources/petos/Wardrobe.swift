@@ -188,7 +188,7 @@ extension Rig {
         case .none:
             return
         case .collar:
-            c.capsule(cc - n * 4.6, throat + n * 1.2, 1.55, m, layer: L)
+            c.capsule(cc - n * 4.6, throat + n * 1.2, 1.9, m, layer: L)
         case .bandana:
             c.capsule(cc - n * 4.6, throat + n * 1.2, 1.4, m, layer: L)
             let a = cc - n * 2.5, b = throat + n * 1.4, tip = cc + n * 3.0 + V2(-0.5, 9.5)
@@ -202,14 +202,40 @@ extension Rig {
             fillWorldTriangle(t, t + V2(4.8, -3.4), t + V2(4.8, 3.4), layer: L, &c) { _, _ in (m, 2) }
             c.ellipse(t, V2(1.5, 1.5), m, layer: L, bias: -1)
         }
+        // Köpeğin dış hattından taşmasın (ensede sırtın üstüne çıkmasın). Yalnızca bandananın ucu
+        // boğazın altında, yerin üstünde kalmak şartıyla dışarı sarkabilir.
+        let u0 = Canvas.u
+        let groundRow = Int(floor(groundY / u0))
+        let hangFrom = Int(floor((throat.y + 1.0) / u0))
+        for y in 0..<c.h {
+            for x in 0..<c.w {
+                let i = y * c.w + x
+                guard c.layer[i] == L, before.mat[i] == .none else { continue }
+                let hangs = item == .bandana && y >= hangFrom && y < groundRow
+                if !hangs { c.mat[i] = .none; c.tone[i] = 1; c.layer[i] = before.layer[i] }
+            }
+        }
         // kafa (çene, ağız, dil) önde kalır: aksesuar kafanın arkasından geçer
         for i in 0..<c.mat.count where before.layer[i] == layerHead && before.mat[i] != .none {
             c.mat[i] = before.mat[i]; c.tone[i] = before.tone[i]; c.layer[i] = before.layer[i]
         }
-        c.darkenEdges(of: L)
         if item == .collar {
-            // künye: kenarı koyulaşmasın diye en son
-            let tag = throat + V2(0.2, 3.2)
+            // tasma: iki kenarı koyu, ortası parlak bir kayış
+            var marks: [(Int, Int)] = []
+            for y in 0..<c.h {
+                for x in 0..<c.w where c.layerAt(x, y) == L {
+                    let edge = [(1, 0), (-1, 0), (0, 1), (0, -1)].contains { c.layerAt(x + $0.0, y + $0.1) != L }
+                    marks.append((y * c.w + x, edge ? 0 : 2))
+                }
+            }
+            for (i, t) in marks { c.tone[i] = t }
+        } else {
+            c.darkenEdges(of: L)
+        }
+        if item == .collar {
+            // künye: boğazdan sarkar; kenarı koyulaşmasın diye en son. Yerin altına inmez.
+            var tag = throat + V2(0.2, 3.2)
+            tag.y = min(tag.y, groundY - 2.2)
             c.ellipse(tag, V2(1.7, 1.8), .gold, layer: layerGlasses, bias: 1)
             c.dot(tag + V2(-0.6, -0.6), .gold, tone: 3, layer: layerGlasses)
         }

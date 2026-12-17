@@ -160,6 +160,33 @@ final class PreviewTests: XCTestCase {
         try png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("wardrobe.png"))
     }
 
+    /// Tasma ve bandana yakından: her kare büyük
+    func testRenderNeckCloseup() throws {
+        guard let dir = ProcessInfo.processInfo.environment["PETOS_PREVIEW_DIR"] else {
+            throw XCTSkip("önizleme istenmedi")
+        }
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        let looks: [Look] = [Look(), Look(neck: .collar, color: .red), Look(neck: .bandana, color: .blue)]
+        let frames: [Frame] = [.stand(0), .walk(3), .run(2), .sit(0), .sleep(0), .lie(0), .eat(0), .tug(0)]
+        let z: CGFloat = 4
+        let cw = Sprites.imageSize.width * z + 12, ch = Sprites.imageSize.height * z + 12
+        let out = NSImage(size: NSSize(width: cw * CGFloat(frames.count), height: ch * CGFloat(looks.count)))
+        out.lockFocus()
+        NSColor(srgbRed: 0.93, green: 0.95, blue: 0.97, alpha: 1).setFill()
+        NSRect(origin: .zero, size: out.size).fill()
+        NSGraphicsContext.current?.imageInterpolation = .none
+        for (j, look) in looks.enumerated() {
+            for (i, f) in frames.enumerated() {
+                let img = Sprites.image(f, look: look)
+                img.draw(in: NSRect(x: CGFloat(i) * cw + 6, y: out.size.height - CGFloat(j + 1) * ch + 6,
+                                    width: img.size.width * z, height: img.size.height * z))
+            }
+        }
+        out.unlockFocus()
+        let png = NSBitmapImageRep(data: out.tiffRepresentation!)!.representation(using: .png, properties: [:])!
+        try png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("neck.png"))
+    }
+
     /// Yatak yanı süsleri (iki kare) ve doğum günü fotoğrafı
     func testRenderDecor() throws {
         guard let dir = ProcessInfo.processInfo.environment["PETOS_PREVIEW_DIR"] else {
