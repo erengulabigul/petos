@@ -5,6 +5,11 @@ Terminal'i aç (Spotlight'ta "Terminal" yaz), şu satırı yapıştırıp Enter'
 
     curl -fsSL https://raw.githubusercontent.com/erengulabigul/petos/main/install.sh | bash
 
+"command not found: curl" hatası çıkarsa satırı kopyalamak yerine elle yaz
+(mesajlaşma uygulamaları başına görünmez bir karakter ekleyebiliyor) ya da şunu dene:
+
+    /usr/bin/curl -fsSL https://raw.githubusercontent.com/erengulabigul/petos/main/install.sh | /bin/bash
+
 Eski sürümü kendisi kapatır, yenisini kurar ve açar. Hiçbir uyarıyla uğraşmazsın.
 1.2.0'dan sonra güncellemeler kendiliğinden gelir: yeni sürüm çıkınca 🐶 menüsünde
 "⬆️ Yeni sürüm … — Yükle" yazar, tıklaman yeterli. İstersen aynı satırı tekrar da çalıştırabilirsin.

@@ -3,10 +3,15 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/erengulabigul/petos/main/install.sh | bash
 #
+# "command not found: curl" hatası çıkarsa (kopyalanan satırda görünmez karakter ya da bozuk PATH):
+#   /usr/bin/curl -fsSL https://raw.githubusercontent.com/erengulabigul/petos/main/install.sh | /bin/bash
+#
 # En son sürümü indirir, açıksa eski sürümü kapatır, Uygulamalar klasörüne kurar ve başlatır.
 # Ayarlar ve Karamel'in durumu korunur. Terminal'den indirildiği için macOS'un
 # "geliştirici doğrulanamadı" uyarısı çıkmaz.
 set -euo pipefail
+# Terminal ayarlarında PATH bozulmuş olsa da sistem araçları bulunsun
+export PATH="/usr/bin:/bin:/usr/sbin:/sbin:${PATH:-}"
 
 URL="https://github.com/erengulabigul/petos/releases/latest/download/petos.zip"
 DEST="/Applications/petos.app"

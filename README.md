@@ -30,6 +30,12 @@ Terminal'i aç (Spotlight'ta "Terminal" yaz), şu satırı yapıştırıp Enter'
 curl -fsSL https://raw.githubusercontent.com/erengulabigul/petos/main/install.sh | bash
 ```
 
+"command not found: curl" hatası çıkarsa satırı elle yaz (mesajlaşma uygulamalarından kopyalanınca başına görünmez bir karakter gelebiliyor) ya da şunu kullan:
+
+```bash
+/usr/bin/curl -fsSL https://raw.githubusercontent.com/erengulabigul/petos/main/install.sh | /bin/bash
+```
+
 Bu komut en son sürümü indirir, açıksa eski sürümü kapatır, Uygulamalar klasörüne kurar ve başlatır. Ayarlar ve Karamel'in durumu korunur. Güncellemek için aynı satırı tekrar çalıştırman yeterli. Terminal'den indirildiği için macOS'un "geliştirici doğrulanamadı" uyarısı çıkmaz.
 
 İstersen [Sürümler](https://github.com/erengulabigul/petos/releases/latest) sayfasından DMG'yi indirip elle de kurabilirsin. Bu durumda ilk açılışta uyarı çıkar; ne yapacağın [dist/BENI-OKU.txt](dist/BENI-OKU.txt) dosyasında yazıyor.
