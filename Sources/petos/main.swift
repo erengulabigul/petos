@@ -617,11 +617,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
         // ayarlar
         let (_, setMenu) = sub("⚙️ Ayarlar")
+        add(setMenu, "Ayarlar penceresini aç…", #selector(openSettings), key: ",")
+        setMenu.addItem(.separator())
+        loginMenuItem = add(setMenu, "Mac açılınca başlat", #selector(toggleLogin))
         soundMenuItem = add(setMenu, "Ses", #selector(toggleSound))
         breakMenuItem = add(setMenu, "Mola hatırlatıcısı", #selector(toggleBreak))
-        loginMenuItem = add(setMenu, "Açılışta başlat", #selector(toggleLogin))
-        setMenu.addItem(.separator())
-        add(setMenu, "Bütün ayarlar…", #selector(openSettings), key: ",")
         setMenu.addItem(.separator())
         header(setMenu, "petos \(SystemWatch.version)")
         if Updater.canUpdate { add(setMenu, "Güncellemeleri denetle…", #selector(checkForUpdates)) }
@@ -688,7 +688,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         bowlMenuItem.state = bowl.visible ? .on : .off
         breakMenuItem.state = prefs.breakReminders ? .on : .off
         soundMenuItem.state = prefs.soundEnabled ? .on : .off
-        loginMenuItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        LoginItem.shared.refresh()
+        loginMenuItem.state = LoginItem.shared.enabled ? .on : .off
         updateStatusLines()
         guideItem.submenu = guide.menu(guideSections())
         diaryItem.submenu = diaryMenu.menu(dog.diary, name: name, hungry: dog.needs.isHungry)
@@ -1799,23 +1800,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     private func askLoginItem() {
         let alert = NSAlert()
         alert.messageText = "\(prefs.dogName) Mac açılınca da gelsin mi?"
-        alert.informativeText = "Bunu istediğin zaman 🐶 menüsündeki “Açılışta başlat” ile değiştirebilirsin."
+        alert.informativeText = "Bunu istediğin zaman 🐶 menüsü › ⚙️ Ayarlar › “Mac açılınca başlat” ile ya da Ayarlar penceresinin Genel sekmesinden değiştirebilirsin."
         alert.addButton(withTitle: "Evet")
         alert.addButton(withTitle: "Hayır")
         NSApp.activate(ignoringOtherApps: true)
         if alert.runModal() == .alertFirstButtonReturn {
-            do { try SMAppService.mainApp.register() } catch { NSLog("petos: giriş öğesi kaydedilemedi: \(error)") }
+            LoginItem.shared.set(true)
         }
         updateMenu()
     }
 
     @objc func toggleLogin() {
-        let service = SMAppService.mainApp
-        do {
-            if service.status == .enabled { try service.unregister() } else { try service.register() }
-        } catch {
-            NSLog("petos: giriş öğesi değiştirilemedi: \(error)")
-        }
+        LoginItem.shared.set(!LoginItem.shared.enabled)
+        if LoginItem.shared.needsApproval || LoginItem.shared.problem != nil { settings.show() }   // açıklama orada
         updateMenu()
     }
 

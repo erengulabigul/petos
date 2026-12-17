@@ -117,16 +117,17 @@ REÇEL (İRAN KEDİSİ)
 • 🐶 menüsü → Reçel bölümü: çağır, balık ödülü; 🛁 Bakım → mamasını doldur, tara, çıngıraklı tasma (6 renk),
   minderi / kabı göster ya da yerine getir. En altta: Reçel'i gizle.
 
-AYARLAR (🐶 menüsü → Ayarlar…)
-• Köpeğin adı
-• Ses açık/kapalı, ses seviyesi, görüşmede sessiz kalma
-• Yatma ve kalkma saatleri
-• Mola hatırlatıcısı ve süresi
-• Kısayollar (top at, gizle/göster). Seçtiğin kısayolu başka bir uygulama kullanıyorsa burada uyarı çıkar.
-• Tam ekranda görünmeme, ekran paylaşımında görünmeme
-• Dolap: kıyafet ve rengi, boynundaki aksesuar ve rengi, gözlük (önizlemeyle)
-• Yatak ve kap: renkler, minder deseni, yatağa ad yazılsın mı, kabın resmi (önizlemeyle)
-• Müzikle dans, mevsim süsleri (takvime göre / belirli bir mevsim / kapalı), yılbaşında kar, doğum günü
-• Yeni sürümleri denetleme (açıkken günde iki kez GitHub'a yeni sürüm var mı diye sorar)
+AYARLAR (🐶 menüsü → ⚙️ Ayarlar → Ayarlar penceresini aç…, ya da ⌘,)
+Pencere beş sekmedir:
+• Genel: Mac açılınca petos da başlasın · ses açık/kapalı, ses seviyesi, görüşmede sessiz kalma ·
+  kısayollar (top at, gizle/göster; başka uygulama kullanıyorsa uyarı çıkar) · tam ekranda ve ekran
+  paylaşımında görünmeme · yeni sürümleri denetleme (açıkken günde iki kez GitHub'a sorar)
+• Karamel: adı · dolap (kıyafet, boyun aksesuarı, gözlük; önizlemeyle) · yatak ve kap (renkler, minder
+  deseni, ad yazılsın mı, kabın resmi; önizlemeyle) · müzikle dans · doğum günü
+• Reçel: ekranda olsun mu · çıngıraklı tasma (önizlemeyle) · minder ve mama kabı
+• Gün düzeni: yatma ve kalkma saatleri · mola hatırlatıcısı ve süresi
+• Hava ve mevsim: şehir, gerçek hava durumu, havaya göre giyinme, masaüstüne yağmur/kar ·
+  mevsim süsleri (takvime göre / belirli bir mevsim / kapalı), yılbaşında kar
+"Mac açılınca başlat" menüde de var: ⚙️ Ayarlar → Mac açılınca başlat.
 
 Gereken: macOS 13 (Ventura) veya daha yeni.

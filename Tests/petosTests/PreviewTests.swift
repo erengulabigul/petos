@@ -1,5 +1,6 @@
 import XCTest
 import AppKit
+import SwiftUI
 @testable import petos
 
 /// Çizimlerin önizlemesi: PETOS_PREVIEW_DIR verilirse sahneleri PNG olarak oraya yazar.
@@ -701,6 +702,28 @@ final class PreviewTests: XCTestCase {
         out.unlockFocus()
         try NSBitmapImageRep(data: out.tiffRepresentation!)!.representation(using: .png, properties: [:])!
             .write(to: URL(fileURLWithPath: dir + "/cat-home.png"))
+    }
+
+    /// Ayarlar penceresinin sekmeleri
+    func testRenderSettings() throws {
+        guard let dir = ProcessInfo.processInfo.environment["PETOS_PREVIEW_DIR"] else {
+            throw XCTSkip("önizleme istenmedi")
+        }
+        let suite = "petos-settings-preview"
+        let d = UserDefaults(suiteName: suite)!
+        defer { d.removePersistentDomain(forName: suite) }
+        let prefs = Prefs(defaults: d)
+        for tab in 0..<5 {
+            let v = NSHostingView(rootView: SettingsView(prefs: prefs, tab: tab))
+            v.frame = NSRect(x: 0, y: 0, width: 520, height: 600)
+            let w = NSWindow(contentRect: v.frame, styleMask: [.titled], backing: .buffered, defer: false)
+            w.contentView = v
+            v.layoutSubtreeIfNeeded()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+            let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds)!
+            v.cacheDisplay(in: v.bounds, to: rep)
+            try rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: dir + "/settings-\(tab).png"))
+        }
     }
 
     private func flipped(_ img: NSImage) -> NSImage {
