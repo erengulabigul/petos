@@ -5,12 +5,14 @@ import SwiftUI
 final class SettingsWindowController {
     private var window: NSWindow?
     private let prefs: Prefs
+    /// Hava durumu için şehir seçtir (AppDelegate)
+    var chooseCity: () -> Void = {}
 
     init(prefs: Prefs) { self.prefs = prefs }
 
     func show() {
         if window == nil {
-            let host = NSHostingController(rootView: SettingsView(prefs: prefs))
+            let host = NSHostingController(rootView: SettingsView(prefs: prefs, chooseCity: { [weak self] in self?.chooseCity() }))
             let w = NSWindow(contentViewController: host)
             w.title = "petos Ayarları"
             w.styleMask = [.titled, .closable]
@@ -25,6 +27,7 @@ final class SettingsWindowController {
 
 struct SettingsView: View {
     @ObservedObject var prefs: Prefs
+    var chooseCity: () -> Void = {}
 
     private static let bedtimes = [20, 21, 22, 23, 0, 1, 2]
     private static let wakes = [5, 6, 7, 8, 9, 10, 11]
@@ -40,7 +43,9 @@ struct SettingsView: View {
                 Toggle("Ses açık", isOn: $prefs.soundEnabled)
                 Slider(value: $prefs.volume, in: 0...1) { Text("Ses seviyesi") }
                     .disabled(!prefs.soundEnabled)
-                Toggle("Görüşmedeyken sessiz ol (mikrofon kullanılırken)", isOn: $prefs.muteDuringCalls)
+                Toggle("Görüşmede sessizce kenara çekilsin (kamera ya da mikrofon açıkken)", isOn: $prefs.muteDuringCalls)
+                Text("Havlamaz, bildirime ve müziğe tepki vermez, mola hatırlatmaz. Görüşme bitince kalkar. Kamera ve mikrofon dinlenmez; yalnızca açık olup olmadıklarına bakılır.")
+                    .font(.footnote).foregroundStyle(.secondary)
             }
             Section("Gün düzeni") {
                 Picker("Yatma saati", selection: $prefs.bedtime) {
@@ -144,6 +149,21 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(.secondary)
                 DatePicker("Doğum günü", selection: $prefs.birthday, in: ...Date(), displayedComponents: .date)
                 Text("Doğum gününde \(prefs.dogName) parti şapkası takar, yatağının yanında pasta olur, konfeti yağar ve özel dansını yapar.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Hava durumu") {
+                HStack {
+                    Text(prefs.hasWeatherPlace ? "Şehir: \(prefs.weatherPlace)" : "Şehir seçilmedi")
+                    Spacer()
+                    Button(prefs.hasWeatherPlace ? "Değiştir…" : "Şehir seç…") { chooseCity() }
+                }
+                Toggle("Gerçek havayı takip et", isOn: $prefs.weatherOn)
+                    .disabled(!prefs.hasWeatherPlace)
+                Toggle("Havaya göre giyinsin (yağmurda yağmurluk, soğukta kazak)", isOn: $prefs.weatherDress)
+                    .disabled(!prefs.weatherOn)
+                Toggle("Yağmur ve kar masaüstüne de yağsın", isOn: $prefs.weatherFx)
+                    .disabled(!prefs.weatherOn)
+                Text("Açıkken yarım saatte bir şehrin koordinatları Open-Meteo'ya gönderilip hava sorulur. Başka bir bilgi gönderilmez.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Section("Güncelleme") {

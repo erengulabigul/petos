@@ -25,6 +25,8 @@ struct RenderKey: Equatable {
     var fx: Int
     /// saklanırken örtünün yeri
     var cover: [Int]
+    /// kazıp bulduğu hazine (çıkış animasyonu)
+    var treasure: Int
 }
 
 final class DogView: NSView {
@@ -60,7 +62,8 @@ final class DogView: NSView {
                          notes: dog.state == .dancing ? Int(dog.anim * 10) : 0,
                          overlay: overlay?().map { $0.1 } ?? [],
                          fx: dog.state == .grooming ? Int(dog.groomTime * 24) : 0,
-                         cover: dog.hideCover.map { [Int($0.minX), Int($0.minY), Int($0.width), Int($0.height)] } ?? [])
+                         cover: dog.hideCover.map { [Int($0.minX), Int($0.minY), Int($0.width), Int($0.height)] } ?? [],
+                         treasure: treasureAge(dog).map { Int($0 * 20) } ?? -1)
     }
 
     /// Görüntü değiştiyse yeniden çiz
@@ -103,7 +106,7 @@ final class DogView: NSView {
         let rot = dog.bodyRotation
         if rot != 0 {
             // gövdenin ortası etrafında yuvarlan
-            let pivot: CGFloat = -20
+            let pivot = dog.rotationPivot
             t.translateX(by: 0, yBy: pivot)
             t.rotate(byDegrees: dog.facing < 0 ? rot : -rot)
             t.translateX(by: 0, yBy: -pivot)
@@ -119,7 +122,8 @@ final class DogView: NSView {
         NSGraphicsContext.restoreGraphicsState()
 
         if !toyBehind { drawToy(dog) }
-        if dog.state == .digging { drawDirt(dog, center: c) }
+        if dog.state == .digging || treasureDigging(dog) { drawDirt(dog, center: c) }
+        if let age = treasureAge(dog) { drawTreasure(dog, age: age, center: c) }
         if grooming { dog.groom == .bath ? drawBath(dog, center: c) : drawBrush(dog, center: c) }
         for (img, r) in overlay?() ?? [] { img.draw(in: r) }
 
@@ -292,6 +296,54 @@ final class DogView: NSView {
             colors[i % 2].setFill()
             NSRect(x: x.rounded() * 2, y: y.rounded() * 2, width: 4, height: 4).fill()
         }
+    }
+
+    // MARK: Hazine
+
+    static let treasureShown = 2.8
+
+    private func treasureDigging(_ dog: Dog) -> Bool {
+        dog.state == .trick && dog.trick == .treasure && dog.trickTime >= Dog.sniffTime && dog.trickTime < Dog.digEnd
+    }
+
+    /// Hazine bulunalı kaç saniye oldu (gösterilmiyorsa nil)
+    private func treasureAge(_ dog: Dog) -> Double? {
+        guard let f = dog.foundTreasure else { return nil }
+        let age = dog.clock - f.at
+        return age >= 0 && age < DogView.treasureShown ? age : nil
+    }
+
+    /// Patilerin önünde küçük bir toprak tümseği; hazine içinden fırlayıp havada parlar
+    private func drawTreasure(_ dog: Dog, age: Double, center c: NSPoint) {
+        guard let t = dog.foundTreasure?.item else { return }
+        let ground = px2(c.y - dog.bodyH / 2)
+        let x = px2(c.x + dog.facing * 56)
+        // tümsek
+        let dark = NSColor(srgbRed: 0.42, green: 0.26, blue: 0.14, alpha: 1)
+        let light = NSColor(srgbRed: 0.58, green: 0.38, blue: 0.22, alpha: 1)
+        dark.setFill()
+        NSRect(x: x - 10, y: ground, width: 20, height: 2).fill()
+        NSRect(x: x - 6, y: ground + 2, width: 12, height: 2).fill()
+        light.setFill()
+        NSRect(x: x - 4, y: ground + 4, width: 6, height: 2).fill()
+        // hazine: önce yukarı fırlar, sonra süzülür, sonunda solar
+        let rise = min(1, age / 0.35)
+        let y = ground + 4 + CGFloat(rise * (2 - rise)) * 18 + CGFloat(sin(age * 5)) * 1.5
+        let alpha = CGFloat(min(1, max(0, (DogView.treasureShown - age) / 0.5)))
+        let font = NSFont.systemFont(ofSize: 22)
+        let str = NSAttributedString(string: t.emoji, attributes: [.font: font])
+        let sz = str.size()
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current?.cgContext.setAlpha(alpha)
+        str.draw(at: NSPoint(x: x - sz.width / 2, y: y))
+        // parıltı (nadirlerde daha çok)
+        let n = t.rarity == .rare ? 4 : 2
+        for i in 0..<n {
+            let a = age * 3 + Double(i) * 2 * .pi / Double(n)
+            let r: CGFloat = 18 + CGFloat(i % 2) * 4
+            drawSparkle(at: NSPoint(x: x + CGFloat(cos(a)) * r, y: y + sz.height / 2 + CGFloat(sin(a)) * r))
+        }
+        NSGraphicsContext.restoreGraphicsState()
     }
 
     /// Çekiştirme: ağızdan imlece gergin bir halat ya da uzayan bir tilki

@@ -48,7 +48,7 @@ KULLANIM
   - Tilki: ağzında taşır, bazen ona sarılıp yatar, gece tilkisini alıp yatağına götürür.
     Tilkiyi de ağzından tutup çekiştirebilirsin.
   Hepsini ekrandan kaldırmak için: Oyuncaklar → "Oyuncakları topla".
-• Komutlar: 🐶 menüsü → Komutlar → Otur, Yat, Gel (imlecin yanına gelir), Bekle (bir süre yerinden ayrılmaz).
+• Komutlar: 🐶 menüsü → Komutlar ve numaralar → Otur, Yat, Gel (imlecin yanına gelir), Bekle (bir süre yerinden ayrılmaz).
 • Ödül ver: Karamel bir numara yaptıktan hemen sonra (10 saniye içinde) ödül verirsen o numarayı
   öğrenir ve daha sık yapar. Menünün üstünde en iyi öğrendiği numara görünür.
 • Pencerenin üstündeyken bazen kenarından sarkar. Üstünde durduğu pencere kapanınca ürküp zıplar.
@@ -73,6 +73,14 @@ KULLANIM
 • Rozetler: 🐶 menüsü → 🏅 Rozetler. Kazandıkların tarihleriyle, kilitliler nasıl kazanılacağıyla yazar.
   Yeni bir rozet kazanınca Karamel haber verir.
 • Yatak ve kap: 🐶 menüsü → 🛏 Yatak ve kap. Renk, minder deseni, kabın resmi; yatağına adı yazılır.
+• Gösteri numaraları: 🐶 menüsü → Komutlar ve numaralar. Beşlik çak, yuvarlan, ölü taklidi,
+  arka ayaklarına kalk, selam ver. İlk başta şaşırabilir; yapınca hemen ödül ver, öğrensin (yıldızlar
+  ne kadar öğrendiğini gösterir). Beşlik çakarken havadaki patisine tıkla!
+• Hazine avı: arada bir yeri koklayıp kazar, bir şey bulur (eski çorap, deniz kabuğu, şanslıysa
+  dinozor fosili!). Koleksiyon: 🐶 menüsü → 🧺 Hazineler; oradan aramaya da gönderebilirsin.
+• Hava durumu: 🐶 menüsü → 🌦 Hava durumu → Şehir seç. Yağmurda yağmurluk, karda kazak giyer,
+  masaüstüne yağmur / kar yağar, sıcakta soluyor, gök gürleyince yatağına kaçar. Yalnızca şehrin
+  adı ve koordinatları hava durumu için Open-Meteo'ya gönderilir. Varsayılan olarak kapalı.
 • Günlük: 🐶 menüsü → 📔 Günlük. Bugün neler yaptığınızı ve Karamel'in notunu yazar; önceki günler de orada.
 • Mama: Karamel acıkınca mama kabına gider. Kap boşsa bir kez ister ve yanında bekler.
   Kaba tıklayınca dolar, gelip yer. Dolu bir kap birkaç öğün yeter.
@@ -82,7 +90,8 @@ KULLANIM
 • Kovalamaca: fareyi Karamel'in yanında hızlı hızlı salla, imlecin peşine düşer.
 • Gece yorulur ve kendi yatağına gider, sabah gerinip esneyerek kalkar.
 • Uzun süre ilgilenmezsen sıkılır ve yanına gelir. Bildirim gelince havlar.
-• Görüşmedeyken (bir uygulama mikrofonu kullanırken) sessiz kalır.
+• Toplantı modu: kamera ya da mikrofon açıkken (görüşmede) kenara ya da yatağına çekilip sessizce
+  yatar; havlamaz, mola hatırlatmaz. Menü çubuğunda 🐶 🤫 görünür. Görüşme bitince kalkar.
 • 50 dakika ara vermeden çalışırsan önce gerinip esner, sonra gelip mola vermeni ister. Mola verip
   (en az 3 dakika) dönünce sevinir.
 • Gizle / göster: 🐶 menüsünden ya da her yerden Control+Option+H.

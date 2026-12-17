@@ -9,8 +9,8 @@ extension Dog {
         if goal != nil { pursue(); return }
         guard let seg = currentSegment() else { fall(); return }
 
-        // odak modu: uyur
-        if focusing { focusRest(); return }
+        // odak modu / görüşme: uyur ya da kenarda sessizce yatar
+        if quiet { quietRest(); return }
 
         // "Bekle" komutu: yerinden ayrılmaz
         if clock < stayUntil {
@@ -68,13 +68,22 @@ extension Dog {
             return
         }
 
-        // numaralar
+        // gerçek hava: yağmurda oturup izler, karda zıplar, sıcakta yatar, fırtınada yatağına kaçar
+        if weather != nil, Double.random(in: 0..<1) < 0.025, weatherMood() { return }
+        // arada bir yeri koklayıp hazine arar
+        if !isNight, carriedToy == nil, clock - lastTreasure > Dog.treasureCooldown, Double.random(in: 0..<1) < 0.012,
+           startTreasureDig() {
+            return
+        }
+
         // numaralar (ödülle öğrendiklerini daha sık yapar)
         let r0 = Double.random(in: 0..<1)
         let learned = Trick.allCases.reduce(0) { $0 + learning.level($1) }
         if carriedToy == nil, r0 < 0.07 + mood * 0.08 + Double(learned) * 0.01 {
-            let tricks: [(Trick, Double)] = [(.scratch, 3), (.stretch, 2), (.yawn, isEvening || isNight ? 3 : 1.5),
+            var tricks: [(Trick, Double)] = [(.scratch, 3), (.stretch, 2), (.yawn, isEvening || isNight ? 3 : 1.5),
                                              (.tailChase, bored ? 3 : 1 + mood * 2), (.roll, 0.5 + mood * 2)]
+            // iyi öğrendiği gösteri numaralarını kendiliğinden de yapar
+            for t in [Trick.highFive, .playDead, .beg, .bow] where learning.level(t) >= 2 { tricks.append((t, 0.5)) }
             startTrick(weighted(tricks.map { ($0.0, $0.1 * learning.weight($0.0)) }))
             return
         }
@@ -514,7 +523,7 @@ extension Dog {
             bowlCooldown = 120
             say("Mamaya ulaşamıyorum...", for: 2); onBark?(.whine)
         case .bed:
-            if focusing {
+            if quiet {
                 // yatağına ulaşamıyor: olduğu yerde uyur
                 goal = nil; leapTarget = nil; plan = nil
                 if platformID != nil { state = .sleeping; timer = 120 }

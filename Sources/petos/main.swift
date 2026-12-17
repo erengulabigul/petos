@@ -23,6 +23,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     var focusEnd: Date?
     var focusStart = Date()
     var focusMinutes = 0
+    let treasureMenu = TreasureMenu()
+    let weather = WeatherService()
+    /// Hava geldiğinde durumu söylesin (hava durumu yeni açıldı / şehir değişti)
+    var weatherAnnounce = false
+    /// Görüşme: art arda kaç denetimde kamera / mikrofon açıktı, kaç denetimde kapalıydı
+    var meetingStreak = 0
+    var meetingOff = 0
     let guide = FeatureGuide()
     var guideItem: NSMenuItem!
     let snow = SnowController()
@@ -45,6 +52,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     var birthdayItem: NSMenuItem!, diaryItem: NSMenuItem!, wardrobeItem: NSMenuItem!, laserItem: NSMenuItem!
     var cleanItem: NSMenuItem!, badgeItem: NSMenuItem!, focusItem: NSMenuItem!, furnitureItem: NSMenuItem!
     var bedMenuItem: NSMenuItem!, bowlMenuItem: NSMenuItem!
+    var treasureItem: NSMenuItem!, weatherItem: NSMenuItem!
+    var trickItems: [NSMenuItem] = []
     var hideItem: NSMenuItem!, breakMenuItem: NSMenuItem!, loginMenuItem: NSMenuItem!, soundMenuItem: NSMenuItem!
 
     // döngü
@@ -92,6 +101,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         dog.learning = Learning.load(from: .standard)
         dog.diary = Diary.load(from: .standard)
         badges = Badges.load(from: .standard)
+        dog.treasures = TreasureBox.load(from: .standard)
+        weather.onUpdate = { [weak self] old, new in self?.weatherUpdated(from: old, to: new) }
         dog.onLearned = { [weak self] in self.map { $0.dog.learning.save(to: .standard) } }
         world.refresh()
         dog.spawn()
@@ -149,6 +160,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         panel.orderFrontRegardless()
 
         settings = SettingsWindowController(prefs: prefs)
+        settings.chooseCity = { [weak self] in self?.chooseCity() }
         buildMenu()
         prefs.onChange = { [weak self] in self?.applyPrefs() }
         applyPrefs()
@@ -227,6 +239,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             if (n.object as? String) == "stop" { stopFocus(); return }
             startFocus(minutes: (n.object as? String).flatMap(Double.init) ?? 0.25)
         }
+        dnc.addObserver(forName: Notification.Name("com.petos.debug.trick"), object: nil, queue: .main) { [weak self] n in
+            guard let self, let i = (n.object as? String).flatMap(Int.init), Trick.shows.indices.contains(i) else { return }
+            dog.perform(Trick.shows[i])
+        }
+        dnc.addObserver(forName: Notification.Name("com.petos.debug.treasure"), object: nil, queue: .main) { [weak self] _ in
+            self?.digForTreasure()
+        }
+        dnc.addObserver(forName: Notification.Name("com.petos.debug.meeting"), object: nil, queue: .main) { [weak self] n in
+            guard let self else { return }
+            (n.object as? String) == "0" ? dog.endMeeting() : dog.startMeeting()
+        }
+        dnc.addObserver(forName: Notification.Name("com.petos.debug.weather"), object: nil, queue: .main) { [weak self] n in
+            guard let self else { return }
+            switch n.object as? String {
+            case "off": weather.set(nil)
+            case "hot": weather.set(WeatherNow(sky: .clear, temp: 33))
+            case "cold": weather.set(WeatherNow(sky: .cloudy, temp: 1))
+            case let s?: weather.set(WeatherNow(sky: Sky(code: Int(s) ?? 0), temp: 12))
+            default: weather.set(WeatherNow(sky: .rain, temp: 12))
+            }
+        }
         #endif
 
         startTimer(hz: 60)
@@ -251,6 +284,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         dog.needs.save(to: .standard)
         dog.learning.save(to: .standard)
         dog.diary.save(to: .standard)
+        dog.treasures.save(to: .standard)
         badges.save(to: .standard)
     }
 
@@ -278,6 +312,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         guideItem = menu.addItem(withTitle: "✨ Neler yapabilir?", action: nil, keyEquivalent: "")
         diaryItem = menu.addItem(withTitle: "📔 Günlük", action: nil, keyEquivalent: "")
         badgeItem = menu.addItem(withTitle: "🏅 Rozetler", action: nil, keyEquivalent: "")
+        treasureItem = menu.addItem(withTitle: "🧺 Hazineler", action: nil, keyEquivalent: "")
         menu.addItem(.separator())
         updateItem = item("", #selector(installUpdate))
         updateItem.isHidden = true
@@ -292,6 +327,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         focusItem = menu.addItem(withTitle: "🎯 Odak modu", action: nil, keyEquivalent: "")
         wardrobeItem = menu.addItem(withTitle: "👕 Dolap", action: nil, keyEquivalent: "")
         furnitureItem = menu.addItem(withTitle: "🛏 Yatak ve kap", action: nil, keyEquivalent: "")
+        weatherItem = menu.addItem(withTitle: "🌦 Hava durumu", action: nil, keyEquivalent: "")
 
         let commands = NSMenu()
         for (i, c) in Command.allCases.enumerated() {
@@ -299,7 +335,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             ci.target = self
             ci.tag = i
         }
-        menu.addItem(withTitle: "Komutlar", action: nil, keyEquivalent: "").submenu = commands
+        commands.addItem(.separator())
+        let th = commands.addItem(withTitle: "Numaralar — yapınca ödül ver, öğrensin:", action: nil, keyEquivalent: "")
+        th.isEnabled = false
+        for (i, _) in Trick.shows.enumerated() {
+            let ti = commands.addItem(withTitle: "", action: #selector(trickFromMenu(_:)), keyEquivalent: "")
+            ti.target = self
+            ti.tag = i
+            ti.indentationLevel = 1
+            trickItems.append(ti)
+        }
+        menu.addItem(withTitle: "Komutlar ve numaralar", action: nil, keyEquivalent: "").submenu = commands
 
         let toyMenu = NSMenu()
         toyMenu.autoenablesItems = true
@@ -362,6 +408,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         focusItem.title = focusEnd.map { "🎯 Odak modu — \(focusLeft($0)) dk kaldı" } ?? "🎯 Odak modu"
         badgeItem.title = "🏅 Rozetler (\(badges.count)/\(BadgeBook.all.count))"
         badgeItem.submenu = badgeMenu.menu(badges, diary: dog.diary)
+        treasureItem.title = "🧺 Hazineler (\(dog.treasures.kinds)/\(TreasureBook.all.count))"
+        treasureItem.submenu = treasureMenu.menu(dog.treasures, target: self, dig: #selector(digForTreasure))
+        weatherItem.submenu = weatherMenu()
+        weatherItem.title = weather.current.map { "🌦 Hava durumu — \($0.summary)" } ?? "🌦 Hava durumu"
+        for (i, t) in Trick.shows.enumerated() where i < trickItems.count {
+            let l = dog.learning.level(t)
+            trickItems[i].title = "\(t.command)   " + String(repeating: "★", count: l) + String(repeating: "☆", count: Learning.maxLevel - l)
+        }
         laserItem.state = dog.laserOn ? .on : .off
         if let r = updater.available {
             updateItem.isHidden = false
@@ -388,6 +442,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         if BowlArt.style != prefs.bowlStyle { BowlArt.style = prefs.bowlStyle; bowl?.restyle() }
         if !prefs.muteDuringCalls { barks.quiet = false }
         if !prefs.danceToMusic { musicStreak = 0; dog.musicChanged(false) }
+        if !prefs.weatherOn, weather.current != nil { weather.clear() }
+        if !prefs.muteDuringCalls, dog.meeting { dog.endMeeting() }
         applyLook()
         updateShortcuts()
         applyWindowBehavior()
@@ -588,7 +644,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         updater.check { [weak self] result in
             guard let self, case let .available(r) = result, announcedVersion != r.version else { return }
             announcedVersion = r.version
-            if !hidden, dog.state != .held {
+            if !hidden, dog.state != .held, !dog.quiet {
                 dog.say("Yeni sürümüm var! 🐶 menüsüne bak", for: 5)
                 dog.onBark?(.double)
             }
@@ -628,6 +684,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         dog.needs.save(to: .standard)
         dog.learning.save(to: .standard)
         dog.diary.save(to: .standard)
+        dog.treasures.save(to: .standard)
         updater.install(r) { [weak self] err in
             if let err { self?.alert("Güncelleme kurulamadı", err) }
         }
@@ -793,6 +850,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
                 F(emoji: "🙈", title: "Saklambaç",
                   text: "Bir pencerenin ya da ekran kenarının arkasına saklanır,\nyalnızca kuyruğu görünür. Kuyruğuna tıklayıp bul!",
                   action: { [unowned self] in playHideAndSeek() }),
+                F(emoji: "🪙", title: "Hazine avı",
+                  text: "Arada bir yeri koklayıp kazar: eski çorap, deniz kabuğu,\nşanslıysa dinozor fosili! Koleksiyon 🐶 menüsü → Hazineler.",
+                  action: { [unowned self] in digForTreasure() }),
                 F(emoji: "🎵", title: "Müzikle dans",
                   text: "Bilgisayardan müzik çalınca dans eder.\nGörüşmedeyken etmez.",
                   action: show { [unowned self] in dog.demoDance() }),
@@ -802,8 +862,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
                   text: "Bir numara yaptıktan hemen sonra (10 sn) ödül verirsen\no numarayı öğrenir ve daha sık yapar.",
                   action: show { [unowned self] in giveTreat() }),
                 F(emoji: "🗣", title: "Komutlar",
-                  text: "Otur, Yat, Gel, Bekle — 🐶 menüsü → Komutlar.",
+                  text: "Otur, Yat, Gel, Bekle — 🐶 menüsü → Komutlar ve numaralar.",
                   action: show { [unowned self] in dog.command(.sit) }),
+                F(emoji: "✋", title: "Gösteri numaraları",
+                  text: "Beşlik çak, yuvarlan, ölü taklidi, arka ayaklarına kalk, selam ver.\nİlk başta şaşırabilir; yapınca ödül ver, her seferinde yapsın.\nBeşlikte havadaki patisine tıkla!",
+                  action: show { [unowned self] in dog.perform(.highFive) }),
             ]),
             .init(title: "Bakım", features: [
                 F(emoji: "🍖", title: "Mama",
@@ -824,9 +887,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
                 F(emoji: "☕", title: "Mola arkadaşı",
                   text: "Uzun süre ara vermeden çalışınca gerinir, esner, mola ister.\nMola verip dönünce sevinir. Süresi Ayarlar'da.",
                   action: show { [unowned self] in dog.remindBreak() }),
-                F(emoji: "🔔", title: "Bildirimler ve görüşmeler",
-                  text: "Bildirim gelince havlar,\nmikrofon kullanılırken (görüşmede) susar.",
+                F(emoji: "🔔", title: "Bildirimler",
+                  text: "Bildirim gelince havlayıp haber verir.",
                   action: say("Bildirim gelince haber veririm!"), tryIt: false),
+                F(emoji: "🤫", title: "Toplantı modu",
+                  text: "Kamera ya da mikrofon açılınca kenara çekilip sessizce yatar:\nhavlamaz, mola hatırlatmaz. Görüşme bitince kalkar.",
+                  action: say("Görüşmedeyken sessizce kenarda beklerim 🤫"), tryIt: false),
             ]),
             .init(title: "Diğer", features: [
                 F(emoji: "📷", title: "Fotoğraf",
@@ -848,6 +914,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
                 F(emoji: "🛏", title: "Yatak ve kap",
                   text: "Yatağın ve kabın rengi, minder deseni (puantiyeli, çizgili, kemikli),\nyatağına adı yazılır. 🐶 menüsü → Yatak ve kap.",
                   action: { [unowned self] in openSettings() }),
+                F(emoji: "🌦", title: "Hava durumu",
+                  text: "Şehrini seç: yağmurda yağmurluk, karda kazak giyer,\nsıcakta dili dışarıda soluyor, gök gürleyince yatağına kaçar.",
+                  action: { [unowned self] in prefs.hasWeatherPlace ? toggleWeather() : chooseCity() }),
                 F(emoji: "🎃", title: "Mevsim süsleri",
                   text: "Yılbaşı: şapka, ağaç, kar · Cadılar Bayramı: cadı şapkası, kabak\nBahar: çiçekler · Yaz: güneş gözlüğü. Ayarlar'dan seçilir.",
                   action: { [unowned self] in openSettings() }, tryIt: false),
@@ -877,6 +946,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
                         cloth: prefs.cloth, clothColor: prefs.clothColor)
         look.hat = party ? .party : season?.hat
         if look.eyes == .none, season == .summer { look.eyes = .sun }   // yazın güneş gözlüğü
+        // gerçek hava: yağmurda yağmurluk, karda / soğukta kazak (seçilen kıyafet rengiyle)
+        if prefs.weatherDress, let w = weather.current {
+            if w.sky.wet { look.cloth = .raincoat } else if w.sky == .snow || w.cold { look.cloth = .sweater }
+        }
         dog.look = look
         var kind: DecorKind?
         switch season {
@@ -888,7 +961,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         if party { kind = .cake }
         decor.show(bed.visible && !hidden ? kind : nil)
         if decor.shown { decor.place(nextTo: bed.panel.frame) }
-        snow.setShown(season == .winter && prefs.snow && !hidden)
+        var precip: Precip? = season == .winter && prefs.snow ? .snow : nil
+        if prefs.weatherFx, let w = weather.current {
+            if w.sky.wet { precip = .rain } else if w.sky == .snow { precip = .snow }
+        }
+        snow.show(hidden ? nil : precip)
     }
 
     /// Karamel'in bulunduğu ekran
@@ -916,7 +993,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     /// Yılda bir kez, doğum günü sabahı (ilk fırsatta) kutlar
     private func checkBirthday(idle: Double) {
-        guard Birthday.isToday(prefs.birthday), !hidden, idle < 30, !dog.isNight, dog.goal == nil,
+        guard Birthday.isToday(prefs.birthday), !hidden, idle < 30, !dog.isNight, !dog.quiet, dog.goal == nil,
               [.idle, .walking, .sitting, .petted, .sleeping, .inBed, .lying].contains(dog.state) else { return }
         let year = Calendar.current.component(.year, from: Date())
         guard UserDefaults.standard.integer(forKey: "birthdayCelebrated") != year else { return }
@@ -1079,7 +1156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             badges.save(to: .standard)
             pendingBadges += new
         }
-        guard !pendingBadges.isEmpty, !hidden, focusEnd == nil, dog.speech == nil,
+        guard !pendingBadges.isEmpty, !hidden, focusEnd == nil, !dog.quiet, dog.speech == nil,
               ![.held, .airborne, .climbing, .hiding, .grooming].contains(dog.state) else { return }
         dog.say(Badges.announcement(pendingBadges), for: 4)
         dog.onBark?(.double)
@@ -1158,6 +1235,119 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         admireFurniture(bed: false)
     }
 
+    // MARK: - Numaralar, hazine, görüşme, hava durumu
+
+    @objc func trickFromMenu(_ sender: NSMenuItem) {
+        guard Trick.shows.indices.contains(sender.tag) else { return }
+        setHidden(false)
+        if focusEnd != nil { dog.say("Şşş... önce odak 🤫", for: 2); return }
+        dog.perform(Trick.shows[sender.tag])
+    }
+
+    @objc func digForTreasure() {
+        setHidden(false)
+        dog.startTreasureDig(fromMenu: true)
+    }
+
+    /// Kamera / mikrofon: iki denetim (5-10 sn) art arda açıksa görüşme başlar, üç denetim kapalıysa biter
+    private func checkMeeting(inCall: Bool) {
+        let on = prefs.muteDuringCalls && inCall
+        meetingStreak = on ? meetingStreak + 1 : 0
+        meetingOff = on ? 0 : meetingOff + 1
+        if !dog.meeting, meetingStreak >= 2, !hidden { dog.startMeeting() }
+        if dog.meeting, meetingOff >= 3 || !prefs.muteDuringCalls { dog.endMeeting() }
+    }
+
+    private func weatherMenu() -> NSMenu {
+        let m = NSMenu()
+        m.autoenablesItems = false
+        let status: String
+        if !prefs.weatherOn {
+            status = "Kapalı — açınca \(prefs.dogName) gerçek havaya göre davranır"
+        } else if let w = weather.current {
+            status = "\(prefs.weatherPlace): \(w.summary)"
+        } else {
+            status = "\(prefs.weatherPlace): hava soruluyor…"
+        }
+        let h = m.addItem(withTitle: status, action: nil, keyEquivalent: "")
+        h.isEnabled = false
+        func toggle(_ title: String, _ on: Bool, _ sel: Selector, enabled: Bool = true) {
+            let i = m.addItem(withTitle: title, action: sel, keyEquivalent: "")
+            i.target = self
+            i.state = on ? .on : .off
+            i.isEnabled = enabled
+        }
+        toggle("Gerçek havayı takip et", prefs.weatherOn, #selector(toggleWeather))
+        let c = m.addItem(withTitle: prefs.hasWeatherPlace ? "Şehri değiştir… (\(prefs.weatherPlace))" : "Şehir seç…",
+                          action: #selector(chooseCity), keyEquivalent: "")
+        c.target = self
+        m.addItem(.separator())
+        toggle("Havaya göre giyinsin", prefs.weatherDress, #selector(toggleWeatherDress), enabled: prefs.weatherOn)
+        toggle("Yağmur ve kar masaüstüne de yağsın", prefs.weatherFx, #selector(toggleWeatherFx), enabled: prefs.weatherOn)
+        return m
+    }
+
+    @objc func toggleWeather() {
+        guard prefs.hasWeatherPlace else { chooseCity(); return }
+        weatherAnnounce = !prefs.weatherOn
+        prefs.weatherOn.toggle()
+        if prefs.weatherOn { weather.refresh(lat: prefs.weatherLat, lon: prefs.weatherLon, force: true) }
+    }
+
+    @objc func toggleWeatherDress() { prefs.weatherDress.toggle() }
+    @objc func toggleWeatherFx() { prefs.weatherFx.toggle() }
+
+    /// Şehir sor, ara, birden çok sonuç varsa seçtir
+    @objc func chooseCity() {
+        let a = NSAlert()
+        a.messageText = "\(prefs.dogName) hangi şehirde?"
+        a.informativeText = "Gerçek hava durumu için şehrin adı ve koordinatları Open-Meteo'ya gönderilir. Başka bir bilgi gönderilmez."
+        let f = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        f.placeholderString = "ör. İstanbul"
+        f.stringValue = prefs.weatherPlace.components(separatedBy: ",").first ?? ""
+        a.accessoryView = f
+        a.addButton(withTitle: "Ara")
+        a.addButton(withTitle: "Vazgeç")
+        NSApp.activate(ignoringOtherApps: true)
+        a.window.initialFirstResponder = f
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        let q = f.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return }
+        weather.search(q) { [weak self] places in
+            guard let self else { return }
+            guard let places else { alert("Bağlanılamadı", "İnternet bağlantını kontrol edip yeniden dene."); return }
+            guard !places.isEmpty else { alert("Bulunamadı", "“\(q)” adında bir yer bulunamadı. Başka bir yazımla dene."); return }
+            guard let p = places.count == 1 ? places[0] : pickPlace(places) else { return }
+            prefs.weatherPlace = p.title
+            prefs.weatherLat = p.lat
+            prefs.weatherLon = p.lon
+            weatherAnnounce = true
+            prefs.weatherOn = true
+            weather.refresh(lat: p.lat, lon: p.lon, force: true)
+        }
+    }
+
+    private func pickPlace(_ places: [Place]) -> Place? {
+        let a = NSAlert()
+        a.messageText = "Hangisi?"
+        let pop = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 320, height: 26), pullsDown: false)
+        for p in places { pop.menu?.addItem(NSMenuItem(title: p.title, action: nil, keyEquivalent: "")) }
+        a.accessoryView = pop
+        a.addButton(withTitle: "Seç")
+        a.addButton(withTitle: "Vazgeç")
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertFirstButtonReturn, places.indices.contains(pop.indexOfSelectedItem) else { return nil }
+        return places[pop.indexOfSelectedItem]
+    }
+
+    /// Yeni hava geldi: önce giydir, sonra Karamel söylesin
+    private func weatherUpdated(from old: WeatherNow?, to new: WeatherNow?) {
+        applyLook()
+        let dressed = prefs.weatherDress && (new.map { $0.sky.wet || $0.sky == .snow || $0.cold } ?? false)
+        if !hidden { dog.weatherChanged(from: old, to: new, dressed: dressed, announce: weatherAnnounce) } else { dog.weather = new }
+        weatherAnnounce = false
+    }
+
     // MARK: - Lazer
 
     @objc func toggleLaser() {
@@ -1228,7 +1418,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
         if idle > 5 * 60 { activeSince = now }            // 5 dakika ara = mola verilmiş say
         let mic = SystemWatch.microphoneInUse()
-        barks.quiet = prefs.muteDuringCalls && mic
+        let inCall = mic || (prefs.muteDuringCalls && SystemWatch.cameraInUse())
+        barks.quiet = prefs.muteDuringCalls && inCall
+        checkMeeting(inCall: inCall)
+        if prefs.weatherOn, prefs.hasWeatherPlace { weather.refresh(lat: prefs.weatherLat, lon: prefs.weatherLon) }
         autoCheckForUpdates(now)
         applyLook()   // gün değişince süsler kendiliğinden gelir / gider
         checkBirthday(idle: idle)
@@ -1251,7 +1444,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
         // müzik: iki denetim art arda (5-10 sn) çalıyorsa dans eder; görüşmedeyken etmez
         var playing = false
-        if prefs.danceToMusic, !mic {
+        if prefs.danceToMusic, !inCall {
             playing = SystemWatch.otherAppsPlayingAudio()
                 ?? (SystemWatch.outputDeviceRunning() && now - barks.lastPlayed > 4)
         }
@@ -1264,7 +1457,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             statusItem.button?.title = "🐶 🎯\(focusLeft(end))"
             return   // odaklanırken mola hatırlatılmaz
         }
-        guard prefs.breakReminders else { return }
+        let title = dog.meeting ? "🐶 🤫" : "🐶"
+        if statusItem.button?.title != title { statusItem.button?.title = title }
+        guard prefs.breakReminders, !dog.meeting else { return }   // görüşmede mola hatırlatılmaz
         if now - activeSince > Double(prefs.breakMinutes) * 60, now - lastReminder > 15 * 60, !hidden {
             lastReminder = now
             if breakAskedAt == nil { breakAskedAt = now }
@@ -1315,7 +1510,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         slowClock += dt
         if slowClock >= 5 { slowClock = 0; slowChecks(now) }
         saveClock += dt
-        if saveClock >= 30 { saveClock = 0; dog.needs.save(to: .standard); dog.diary.save(to: .standard) }
+        if saveClock >= 30 {
+            saveClock = 0
+            dog.needs.save(to: .standard)
+            dog.diary.save(to: .standard)
+            dog.treasures.save(to: .standard)
+        }
 
         if let end = focusEnd, Date() >= end { finishFocus(completed: true) }
         dog.trackMouse(mouse, buttons: buttons, dt: dt)

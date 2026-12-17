@@ -106,6 +106,13 @@ final class Prefs: ObservableObject {
     @Published var snow: Bool { didSet { d.set(snow, forKey: "snow"); changed() } }
     /// Başka bir uygulama müzik çalınca dans etsin
     @Published var danceToMusic: Bool { didSet { d.set(danceToMusic, forKey: "danceToMusic"); changed() } }
+    /// Gerçek hava durumu: açık mı, hangi şehir (ad ve koordinat), havaya göre giyinsin mi, masaüstüne yağsın mı
+    @Published var weatherOn: Bool { didSet { d.set(weatherOn, forKey: "weatherOn"); changed() } }
+    @Published var weatherPlace: String { didSet { d.set(weatherPlace, forKey: "weatherPlace"); changed() } }
+    @Published var weatherLat: Double { didSet { d.set(weatherLat, forKey: "weatherLat"); changed() } }
+    @Published var weatherLon: Double { didSet { d.set(weatherLon, forKey: "weatherLon"); changed() } }
+    @Published var weatherDress: Bool { didSet { d.set(weatherDress, forKey: "weatherDress"); changed() } }
+    @Published var weatherFx: Bool { didSet { d.set(weatherFx, forKey: "weatherFx"); changed() } }
     /// Günde iki kez GitHub'da yeni sürüm var mı diye bakar
     @Published var autoUpdate: Bool { didSet { d.set(autoUpdate, forKey: "autoUpdate"); changed() } }
 
@@ -145,7 +152,16 @@ final class Prefs: ObservableObject {
         birthday = Date(timeIntervalSince1970: get("birthday", first))
         snow = get("snow", true)
         danceToMusic = get("danceToMusic", true)
+        weatherOn = get("weatherOn", false)
+        weatherPlace = get("weatherPlace", "")
+        weatherLat = get("weatherLat", 0.0)
+        weatherLon = get("weatherLon", 0.0)
+        weatherDress = get("weatherDress", true)
+        weatherFx = get("weatherFx", true)
     }
+
+    /// Şehir seçildi mi
+    var hasWeatherPlace: Bool { !weatherPlace.isEmpty }
 
     /// Boş bırakılırsa varsayılan ad
     var dogName: String {

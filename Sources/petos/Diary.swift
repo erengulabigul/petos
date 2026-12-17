@@ -22,6 +22,11 @@ struct DayLog: Codable, Equatable {
     var brushes = 0
     var dressups = 0    // dolaptan bir şey giydi
     var parties = 0     // doğum günü kutlaması
+    var shows = 0       // komutla yaptığı gösteri numaraları
+    var highFives = 0
+    var treasures = 0   // kazıp bulduğu hazineler
+    var newTreasures = 0   // ilk kez bulduğu hazineler (toplamı = koleksiyondaki çeşit)
+    var meetings = 0    // görüşmede sessizce bekledi
 
     var isEmpty: Bool { self == DayLog() || (self == DayLog(sleep: sleep) && sleep < 60) }
 
@@ -31,7 +36,8 @@ struct DayLog: Codable, Equatable {
         ("commands", \.commands), ("dances", \.dances), ("greets", \.greets), ("breaks", \.breaks),
         ("photos", \.photos), ("learned", \.learned), ("focus", \.focus), ("focusMinutes", \.focusMinutes),
         ("found", \.found), ("hides", \.hides), ("baths", \.baths), ("brushes", \.brushes),
-        ("dressups", \.dressups), ("parties", \.parties),
+        ("dressups", \.dressups), ("parties", \.parties), ("shows", \.shows), ("highFives", \.highFives),
+        ("treasures", \.treasures), ("newTreasures", \.newTreasures), ("meetings", \.meetings),
     ]
 
     static func + (a: DayLog, b: DayLog) -> DayLog {
@@ -144,6 +150,10 @@ struct Diary: Equatable {
         if l.baths > 0 { out.append("🛁 banyo yaptım, mis gibiyim") }
         if l.brushes > 0 { out.append("🪮 \(l.brushes) kez tarandım") }
         if l.parties > 0 { out.append("🎂 doğum günü partim vardı!") }
+        if l.shows > 0 { out.append("🎪 \(l.shows) numara gösterdim") }
+        if l.highFives > 0 { out.append("✋ \(l.highFives) kez beşlik çaktık") }
+        if l.treasures > 0 { out.append("🪙 kazıp \(l.treasures) hazine buldum") }
+        if l.meetings > 0 { out.append("🤫 \(l.meetings) görüşmende sessizce bekledim") }
         return out
     }
 

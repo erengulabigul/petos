@@ -307,6 +307,61 @@ final class PreviewTests: XCTestCase {
         try data.write(to: URL(fileURLWithPath: dir).appendingPathComponent("care.png"))
     }
 
+    /// Gösteri numaraları, hazine kazma, sıcakta soluma, havaya göre giyinme
+    func testRenderTricks() throws {
+        guard let dir = ProcessInfo.processInfo.environment["PETOS_PREVIEW_DIR"] else {
+            throw XCTSkip("önizleme istenmedi")
+        }
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        let world = World()
+        world.load(screens: [WorldTests.screen], windows: [], primaryHeight: 900)
+        typealias Setup = (Dog) -> Void
+        func trick(_ t: Trick, _ time: Double, anim: Double = 0) -> Setup {
+            { d in d.startTrick(t); d.trickTime = time; d.anim = anim; d.speech = nil }
+        }
+        func found(_ id: String) -> Setup {
+            { d in trick(.treasure, Dog.digEnd + 0.4)(d); d.foundTreasure = (TreasureBook.item(id)!, d.clock - 0.6) }
+        }
+        let scenes: [(String, Setup)] = [
+            ("beşlik", trick(.highFive, 0.5)), ("beşlik 2", trick(.highFive, 0.5, anim: 0.35)),
+            ("arka ayaklar", trick(.beg, 0.5)), ("arka ayaklar 2", trick(.beg, 0.5, anim: 0.3)),
+            ("selam", trick(.bow, 0.5)), ("ölü: devriliyor", trick(.playDead, Dog.deadFall + 0.12)),
+            ("ölü taklidi", trick(.playDead, 2)), ("koklama", trick(.treasure, 0.5)),
+            ("kazma", trick(.treasure, 2, anim: 0.2)), ("hazine: çorap", found("sock")),
+            ("hazine: fosil", found("fossil")), ("sıcak", { d in d.weather = WeatherNow(sky: .clear, temp: 33) }),
+            ("sıcak 2", { d in d.weather = WeatherNow(sky: .clear, temp: 33); d.anim = 0.2 }),
+            ("yağmurluk", { d in d.look = Look(cloth: .raincoat, clothColor: .yellow) }),
+            ("kazak", { d in d.look = Look(cloth: .sweater, clothColor: .red) }),
+        ]
+        let cell = NSSize(width: 280, height: 200), z: CGFloat = 2, cols = 4
+        let rows = (scenes.count + cols - 1) / cols
+        let out = NSImage(size: NSSize(width: cell.width * CGFloat(cols) * z, height: cell.height * CGFloat(rows) * z))
+        out.lockFocus()
+        NSColor(srgbRed: 0.93, green: 0.95, blue: 0.97, alpha: 1).setFill()
+        NSRect(origin: .zero, size: out.size).fill()
+        NSGraphicsContext.current?.imageInterpolation = .none
+        for (i, sc) in scenes.enumerated() {
+            let dog = Dog(world: world)
+            dog.x = 400; dog.y = 860
+            dog.state = .idle; dog.platformID = -1
+            sc.1(dog)
+            let o = NSPoint(x: CGFloat(i % cols) * cell.width * z, y: CGFloat(rows - 1 - i / cols) * cell.height * z)
+            // zemin çizgisi
+            NSColor(white: 0.75, alpha: 1).setFill()
+            NSRect(x: o.x, y: o.y + (cell.height / 2 - dog.bodyH / 2) * z - 2, width: cell.width * z, height: 2).fill()
+            let v = DogView(frame: NSRect(origin: .zero, size: cell))
+            v.dog = dog
+            let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds)!
+            v.cacheDisplay(in: v.bounds, to: rep)
+            let img = NSImage(size: cell); img.addRepresentation(rep)
+            img.draw(in: NSRect(x: o.x, y: o.y, width: cell.width * z, height: cell.height * z))
+            label(sc.0, at: NSPoint(x: o.x + 10, y: o.y + 10))
+        }
+        out.unlockFocus()
+        let data = NSBitmapImageRep(data: out.tiffRepresentation!)!.representation(using: .png, properties: [:])!
+        try data.write(to: URL(fileURLWithPath: dir).appendingPathComponent("tricks.png"))
+    }
+
     /// Yatak ve kap dolabı: renkler, desenler, yatağa yazılan ad
     func testRenderFurniture() throws {
         guard let dir = ProcessInfo.processInfo.environment["PETOS_PREVIEW_DIR"] else {

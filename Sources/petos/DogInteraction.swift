@@ -124,7 +124,7 @@ extension Dog {
     }
 
     private func cursorShaken() {
-        guard !focusing, goal == nil || goal == .chase else { return }
+        guard !quiet, goal == nil || goal == .chase else { return }
         switch state {
         case .idle, .walking, .sitting, .petted, .trick: break
         case .sleeping: if Bool.random() { return }
@@ -193,6 +193,15 @@ extension Dog {
         case .alert: trickDuration = 1.6
         case .tailChase: trickDuration = 2.6; say(["Kuyruğum!", "Dur yakalayacağım!"].randomElement()!, for: 1.4)
         case .roll: trickDuration = 3.2
+        case .highFive:
+            trickDuration = 3.4; highFived = false
+            say(["Çak bir beşlik! ✋", "Beşlik? ✋"].randomElement()!, for: 1.8)
+        case .playDead: trickDuration = 4.4
+        case .beg: trickDuration = 2.8; say(["Lütfen? 🥺", "Bir ödül? 🥺"].randomElement()!, for: 1.8)
+        case .bow: trickDuration = 2.0; say(["Selam! 🙇", "Buyrun efendim 🙇"].randomElement()!, for: 1.6)
+        case .treasure:
+            trickDuration = Dog.digEnd + 1.6
+            say(["Bir koku var… 👃", "Burada bir şey var! 👃"].randomElement()!, for: 1.6)
         }
         plan = nil
         running = false
@@ -212,8 +221,24 @@ extension Dog {
             advanceWalk(step, run: true)
         }
         if trick == .roll && before < 0.6 && trickTime >= 0.6 { say("Karnımı kaşı!", for: 1.8) }
+        if trick == .playDead && before < Dog.deadFall && trickTime >= Dog.deadFall {
+            say(["Ahh… vuruldum! 😵", "Bam! 😵"].randomElement()!, for: 1.8)
+        }
+        if trick == .treasure {
+            if before < Dog.sniffTime && trickTime >= Dog.sniffTime { onBark?(.small) }
+            if before < Dog.digEnd && trickTime >= Dog.digEnd { revealTreasure() }
+        }
         guard trickTime >= trickDuration else { return }
         switch trick {
+        case .highFive where !highFived:
+            say(["Çakmadın mı? 🥺", "Patim havada kaldı 🥺"].randomElement()!, for: 1.8)
+            state = .sitting; timer = 1.5
+        case .playDead:
+            say(["Ta-daa! 🎉", "Dirildim! 🎉"].randomElement()!, for: 1.6)
+            onBark?(.small)
+            state = .idle; timer = 0.8
+        case .treasure:
+            state = .sitting; timer = 1.5
         case .tailChase:
             say(["Yakalayamadım!", "Başım döndü..."].randomElement()!, for: 1.6)
             state = .sitting; timer = 1.5
@@ -238,7 +263,7 @@ extension Dog {
 
     /// Bir bildirim geldi
     func notified() {
-        guard !focusing else { return }   // odaklanırken havlamaz
+        guard !quiet else { return }   // odaklanırken / görüşmedeyken havlamaz
         switch state {
         case .inBed:
             guard bedMode != .sleep else { return }
@@ -294,6 +319,11 @@ extension Dog {
             say(["Şşş... odaklanıyoruz 🤫", "Şşş! 🤫"].randomElement()!, for: 1.8)
             return
         }
+        if meeting {
+            say(["Şşş... görüşmedesin 🤫", "Sessizce bekliyorum 🤫"].randomElement()!, for: 1.8)
+            return
+        }
+        if state == .trick, trick == .highFive { highFiveHit(); return }
         needs.cheer(0.03)
         if state == .inBed { pokeInBed(); return }
         if state == .sleeping {

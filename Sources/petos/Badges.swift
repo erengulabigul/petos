@@ -39,6 +39,12 @@ enum BadgeBook {
         Badge(id: "dance10", emoji: "🎵", title: "Dans kralı", how: "10 kez dans etsin", goal: 10, value: count(\.dances)),
         Badge(id: "greet30", emoji: "👋", title: "Hep kapıda", how: "Seni 30 kez karşılasın", goal: 30, value: count(\.greets)),
         Badge(id: "party1", emoji: "🎂", title: "Parti köpeği", how: "Doğum gününü kutla", goal: 1, value: count(\.parties)),
+        Badge(id: "highFive1", emoji: "✋", title: "Çak bir beşlik!", how: "Beşlik çakınca patisine tıkla", goal: 1, value: count(\.highFives)),
+        Badge(id: "shows20", emoji: "🎪", title: "Gösteri köpeği", how: "Komutla 20 numara yapsın", goal: 20, value: count(\.shows)),
+        Badge(id: "treasure1", emoji: "🪙", title: "Hazine avcısı", how: "Kazıp bir hazine bulsun", goal: 1, value: count(\.treasures)),
+        Badge(id: "treasure8", emoji: "🧺", title: "Koleksiyoncu", how: "8 farklı hazine bulsun", goal: 8, value: count(\.newTreasures)),
+        Badge(id: "treasureAll", emoji: "🏴\u{200D}☠️", title: "Define ustası", how: "Bütün hazineleri bulsun", goal: TreasureBook.all.count, value: count(\.newTreasures)),
+        Badge(id: "meeting5", emoji: "🤫", title: "Uslu köpek", how: "5 görüşmende sessizce beklesin", goal: 5, value: count(\.meetings)),
     ]
 }
 

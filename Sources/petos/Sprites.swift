@@ -24,6 +24,11 @@ enum Frame: Hashable {
     case tug(Int)       // 0..<2 halat / oyuncak çekiştirme: geriye yaslanıp kafa sallar
     case chew(Int)      // 0..<2 yatarken patilerinin arasındaki kemiği kemiriyor
     case dig(Int)       // 0..<2 ön patilerle toprak kazıyor
+    case paw(Int)       // 0..<2 oturup ön patisini kaldırıyor (beşlik)
+    case beg(Int)       // 0..<2 arka ayaklarının üstünde, ön patiler havada
+    case bow(Int)       // 0..<2 selam: önü yere eğik, kuyruk sallanıyor
+    case dead           // ölü taklidi: bacaklar dimdik (DogView ters çevirir)
+    case pant(Int)      // 0..<2 sıcakta dili dışarıda soluyor
     case jump, fall, held
 }
 
@@ -567,6 +572,51 @@ enum Rig {
                                : LegPose(paw: V2(s.x + 7, groundY - 4), metaRot: 0.6)
             p.legs[1] = k == 0 ? LegPose(paw: V2(s.x + 6, groundY - 3), metaRot: 0.6)
                                : LegPose(paw: V2(s.x + 10, groundY), metaRot: -1.3)
+        case .paw(let k):
+            p = pose(for: .sit(0))
+            p.happyEyes = true
+            p.headRot = -0.12
+            p.tailRot = k == 0 ? 0.5 : 0.9
+            p.furPhase = Double(k) * 0.5
+            let s = body(p, shoulder)
+            p.legs[0] = LegPose(paw: V2(s.x + 17, s.y + (k == 0 ? -5 : -3)), metaRot: -1.7)
+        case .beg(let k):
+            p.origin = V2(26, 29 - Double(k) * 0.5)
+            p.pitch = -1.15
+            p.headOffset = V2(-4, 8.5)
+            p.headRot = -0.1
+            p.tongue = true
+            p.happyEyes = k == 1
+            p.tailRot = k == 0 ? 0.6 : 1.0
+            p.furPhase = Double(k) * 0.5
+            let s = body(p, shoulder), h = body(p, hip)
+            let up = Double(k) * 1.2
+            p.legs = [LegPose(paw: s + V2(11, 3 - up), metaRot: 1.3), LegPose(paw: s + V2(9, 4 - up), metaRot: 1.3),
+                      LegPose(paw: V2(h.x + 8, groundY), metaRot: -1.3), LegPose(paw: V2(h.x + 10.5, groundY), metaRot: -1.3)]
+        case .bow(let k):
+            p = pose(for: .stretch)
+            p.happyEyes = true
+            p.tongue = true
+            p.tailRot = k == 0 ? -0.8 : -0.25
+            p.furPhase = Double(k) * 0.5
+        case .dead:
+            p.eyesClosed = true
+            p.tongue = true
+            p.mouthOpen = true
+            p.tailRot = 1.3      // ters dönünce kuyruk yukarı bakar
+            p.earRot = 0.9
+            p.headOffset = V2(5, 11)
+            p.headRot = 0.3
+            let s = body(p, shoulder), h = body(p, hip)
+            p.legs = [LegPose(paw: s + V2(1.5, 15), metaRot: 0.5), LegPose(paw: s + V2(-1, 14.5), metaRot: 0.5),
+                      LegPose(paw: h + V2(-1.5, 16), metaRot: 0.4), LegPose(paw: h + V2(1, 15.5), metaRot: 0.4)]
+        case .pant(let k):
+            p = pose(for: .stand(k * 2))
+            p.tongue = true
+            p.mouthOpen = true
+            p.origin.y += Double(k) * 0.4
+            p.headOffset = V2(0, Double(k) * 0.4)
+            p.earRot = 0.1
         case .jump:
             p.furPhase = 0.25
             p.pitch = -0.3
@@ -777,6 +827,7 @@ enum Rig {
         }
         if p.mouthOpen {
             c.ellipse(hp(5.6, 5.7), V2(1.9, 0.9) * k, rot: r, .tongue, layer: L)   // dil ağzın içinde
+            if p.tongue { c.ellipse(hp(5.3, 7.3), V2(1.4, 1.9) * k, rot: r, .tongue, layer: L) }   // sarkan dil (soluma)
         } else if p.tongue {
             c.ellipse(hp(5.0, 6.8), V2(1.4, 1.8) * k, rot: r, .tongue, layer: L)
         }

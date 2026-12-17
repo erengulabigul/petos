@@ -10,6 +10,8 @@ macOS için küçük bir masaüstü hayvanı. Karamel pencerelerin üstünde gez
 - **Pencere kenarı:** Pencerenin üstündeyken bazen kenarından sarkar. Üstünde durduğu pencere kapanınca ürküp zıplar.
 - **Oyuncaklar:** Top (kovalar, havada yakalar, getirir), kemik (kemirir, toprağa gömer, sonra hatırlayıp çıkarır), halat (ağzındayken fareyle tutup çekiştirirsin) ve peluş tilki (ağzında taşır, sarılıp yatar, gece yatağına götürür; o da çekiştirilebilir). İmleci yanında hızlıca sallarsan kovalar.
 - **Komutlar ve ödül:** Otur, Yat, Gel, Bekle. Bir numaradan hemen sonra ödül verirsen o numarayı öğrenir ve daha sık yapar.
+- **Gösteri numaraları:** Beşlik çak, yuvarlan, ölü taklidi, arka ayaklarına kalk, selam ver (🐶 menüsü → Komutlar ve numaralar). Bilmediği numarada ilk başta şaşırabilir; yapınca ödül verdikçe öğrenir, sonunda her seferinde yapar, iyi öğrendiklerini kendiliğinden de gösterir. Beşlikte havadaki patisine tıklarsın.
+- **Hazine avı:** Arada bir yeri koklayıp kazar; eski çorap, deniz kabuğu, lastik ördek, şanslıysa altın para ya da dinozor fosili çıkar. 16 hazinelik koleksiyon menüdeki 🧺 Hazineler'de; oradan aramaya da gönderilebilir.
 - **Durum:** Menüde tokluk, keyif, son mama zamanı ve en iyi öğrendiği numara görünür.
 - **Neler yapabilir?:** Menüdeki ✨ bölümünde her özellik kısa açıklamasıyla yazar; tıklayınca Karamel gösterir ya da anlatır.
 - **Hoş geldin:** Ekran kilidini açınca ya da uzun bir aradan sonra koşup karşılar; ne kadar uzun yoksan o kadar sevinir.
@@ -22,7 +24,7 @@ macOS için küçük bir masaüstü hayvanı. Karamel pencerelerin üstünde gez
 - **Saklambaç:** Bir pencerenin ya da ekran kenarının arkasına saklanır, yalnızca kuyruğu görünür. Kuyruğuna tıklayınca bulunur; bulamazsan bir süre sonra "Buradayım!" diye çıkar. Arada bir kendisi de oynamak ister.
 - **Odak modu:** Menüden 15 / 25 / 50 dakika. Karamel yatağında sessizce uyur, bildirimlerde havlamaz, mola hatırlatmaz; süre bitince uyanıp mola ister. Kalan süre menü çubuğunda görünür.
 - **Banyo ve tarama:** Kazdıkça ve zamanla tozlanır, üstünde lekeler belirir. Banyoda köpüklenir, silkelenip damlalar saçar, mis gibi olur; tarayınca da biraz temizlenir. Temizlik menüde yazar.
-- **Rozetler:** İlk ödül, yüz oyun, 7 gün üst üste mola, saklambaç dedektifi gibi 22 rozet. Yeni rozet kazanınca Karamel haber verir; menüdeki 🏅 Rozetler'de kazanılanlar tarihleriyle, kilitliler nasıl kazanılacağıyla yazar.
+- **Rozetler:** İlk ödül, yüz oyun, 7 gün üst üste mola, saklambaç dedektifi, hazine avcısı gibi 28 rozet. Yeni rozet kazanınca Karamel haber verir; menüdeki 🏅 Rozetler'de kazanılanlar tarihleriyle, kilitliler nasıl kazanılacağıyla yazar.
 - **Yatak ve kap:** Yatağın ve mama kabının rengi, minder deseni (düz, puantiyeli, çizgili, kemikli), kabın resmi (kemik, pati, kalp) seçilebilir; yatağın önüne Karamel'in adı yazılır.
 - **Günlük:** Menüdeki 📔 Günlük'te o gün neler yaptığınız yazar (oyun, mama, ödül, okşanma, uyku, numaralar, dans, karşılama, mola, fotoğraf) ve Karamel'in kısa bir notu. Son iki hafta saklanır.
 - **Güncelleme:** Yeni sürüm çıkınca menüde görünür, tek tıkla kurulup yeniden açılır.
@@ -30,7 +32,9 @@ macOS için küçük bir masaüstü hayvanı. Karamel pencerelerin üstünde gez
 - **Bakım:** Açlık ve keyif zamanla değişir ve kaydedilir. Uygulama kapalıyken de Karamel acıkır.
 - **Gün düzeni:** Gece yatağına gider, sabah gerinip esneyerek kalkar. Saatler ayarlardan değiştirilebilir.
 - **Mola arkadaşı:** Uzun süre ara vermeden çalışınca önce kendisi gerinip esner, sonra gelip mola ister. Mola verip (en az 3 dakika) dönünce sevinir; görmezden gelirsen biraz daha ısrar eder.
-- **Bildirimler:** Bildirim gelince havlar. Görüşmedeyken (mikrofon kullanımdayken) sessiz kalır.
+- **Bildirimler:** Bildirim gelince havlar.
+- **Toplantı modu:** Kamera ya da mikrofon açılınca kenara (ya da yatağına) çekilip sessizce yatar: havlamaz, bildirime ve müziğe tepki vermez, mola hatırlatmaz. Menü çubuğunda 🐶 🤫 görünür; görüşme bitince gerinip kalkar.
+- **Hava durumu:** Şehrini seçersen gerçek havaya göre davranır: yağmurda yağmurluk, karda ve soğukta kazak giyer; masaüstüne yağmur ya da kar yağar; sıcakta dili dışarıda soluyor, gök gürleyince yatağına kaçar. Varsayılan olarak kapalı.
 - **Çoklu ekran:** Bütün ekranlarda gezebilir. Ekran çıkarılınca eşyaları görünür bir yere taşınır.
 - **Gizlilik:** Tam ekran uygulamalarda görünmez. İstersen ekran paylaşımında da gizlenir. Tek kısayolla gizlenip gösterilebilir.
 
@@ -94,6 +98,9 @@ Sürüm numarası `VERSION` dosyasından okunur. Derleme numarası commit sayıs
   `com.petos.debug.birthday` doğum gününü, `com.petos.debug.breakReminder` / `breakDone` mola hatırlatmasını ve moladan dönüşü dener.
   `com.petos.debug.hide` saklambacı, `com.petos.debug.bath` (object: `"dirty"` önce kirletir, `"brush"` tarar) banyoyu,
   `com.petos.debug.focus` (object: dakika, varsayılan 0.25; `"stop"` bitirir) odak modunu dener.
+  `com.petos.debug.trick` (object: `"0"` beşlik, `"1"` yuvarlan, `"2"` ölü taklidi, `"3"` arka ayaklar, `"4"` selam) numara ister,
+  `com.petos.debug.treasure` hazine aratır, `com.petos.debug.meeting` (object: `"0"` bitirir) toplantı modunu,
+  `com.petos.debug.weather` (object: WMO kodu, `"hot"`, `"cold"`, `"off"`) hava durumunu dener.
   Bu tetikleyiciler yayın (release) sürümünde yoktur.
 - `PETOS_PREVIEW_DIR=/tmp/petos-onizleme swift test --filter PreviewTests` çizimlerin önizlemelerini üretir (`scenes.png`, `hats.png`, `wardrobe.png`, `decor.png`, `dance.png`, `photo.png`, `photo-birthday.png`, `menu.png`).
 
@@ -115,6 +122,9 @@ Sürüm numarası `VERSION` dosyasından okunur. Derleme numarası commit sayıs
 | `HideSeek.swift` | Saklambaç (saklanma yerleri, kuyruktan bulma) ve odak modu |
 | `Grooming.swift` | Banyo ve tarama |
 | `Furniture.swift` | Yatak ve kap görünümleri, yatağa ad yazan küçük piksel yazı |
+| `Tricks.swift`, `Treasure.swift` | Gösteri numaraları (komutla, öğrenme), hazine avı ve koleksiyon |
+| `Meeting.swift` | Toplantı modu (kamera / mikrofon açıkken kenara çekilme) |
+| `Weather.swift` | Gerçek hava durumu (Open-Meteo), Karamel'in havaya tepkileri |
 | `Wardrobe.swift` | Şapkalar (Noel, cadı, parti, çiçek), tasma / bandana / papyon, gözlükler |
 | `Decor.swift`, `Photo.swift` | Yatak yanı süsleri (çam ağacı, kabak, çiçekler, pasta), kar, konfeti; fotoğraf kartı |
 | `FeatureGuide.swift` | Menüdeki "Neler yapabilir?" rehberi |
@@ -125,11 +135,11 @@ Sürüm numarası `VERSION` dosyasından okunur. Derleme numarası commit sayıs
 | `Toy.swift`, `ToyArt.swift` | Oyuncakların fiziği, pencereleri ve pixel-art çizimleri |
 | `Bed.swift`, `Bowl.swift` | Yatak, mama kabı (renk ve desene göre çizilir) |
 | `Updater.swift` | GitHub'daki son sürümü denetleme, indirip kurma |
-| `HotKey.swift`, `SystemWatch.swift` | Genel kısayollar; mikrofon kullanımı ve sürüm bilgisi |
+| `HotKey.swift`, `SystemWatch.swift` | Genel kısayollar; mikrofon / kamera kullanımı ve sürüm bilgisi |
 | `tools/IconGen.swift` | Uygulama ikonunu sprite'tan üretir |
 
 **Pil tasarrufu.** Karamel uyurken, otururken ya da yatakta dinlenirken döngü 60 Hz'den 15 Hz'e iner. Pencere listesi de seyrek okunur. Görüntü yalnızca değiştiğinde yeniden çizilir. Bu yüzden Karamel boştayken CPU kullanımı yaklaşık %1'dir.
 
 ## Gizlilik
 
-petos yalnızca pencerelerin konum ve boyutlarını okur; içeriklerini okumaz, Ekran Kaydı izni istemez. Mikrofon için yalnızca "şu an bir uygulama mikrofonu kullanıyor mu?", hoparlör için "başka bir uygulama ses çalıyor mu?" bilgisini sorar; sesi dinlemez, kaydetmez, izin istemez. Fotoğraf özelliği ekran görüntüsü almaz, Karamel'i yeniden çizer. Tek ağ bağlantısı güncelleme denetimidir: günde iki kez GitHub'a son sürümün numarası sorulur (ayarlardan kapatılabilir). Bunun dışında hiçbir veri bilgisayarın dışına gönderilmez.
+petos yalnızca pencerelerin konum ve boyutlarını okur; içeriklerini okumaz, Ekran Kaydı izni istemez. Mikrofon ve kamera için yalnızca "şu an bir uygulama kullanıyor mu?", hoparlör için "başka bir uygulama ses çalıyor mu?" bilgisini sorar; sesi dinlemez, kaydetmez, izin istemez. Fotoğraf özelliği ekran görüntüsü almaz, Karamel'i yeniden çizer. Ağ bağlantıları: güncelleme denetimi (günde iki kez GitHub'a son sürümün numarası sorulur, ayarlardan kapatılabilir) ve yalnızca açarsan hava durumu (seçtiğin şehrin adı ararken, koordinatları yarım saatte bir Open-Meteo'ya gönderilir). Bunun dışında hiçbir veri bilgisayarın dışına gönderilmez.

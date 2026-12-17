@@ -299,11 +299,23 @@ final class ConfettiController {
     }
 }
 
-/// Masaüstüne yağan kar: her ekranda duvar kağıdının hemen üstünde, pencerelerin arkasında.
+/// Masaüstüne yağan şey
+enum Precip { case snow, rain }
+
+/// Masaüstüne yağan kar ya da yağmur: her ekranda duvar kağıdının hemen üstünde, pencerelerin arkasında.
 /// Animasyonu Core Animation yürütür (uygulamanın işlemcisini kullanmaz).
 final class SnowController {
     private var windows: [NSWindow] = []
-    private(set) var shown = false
+    private(set) var kind: Precip?
+    /// Kar yağıyor mu (fotoğrafın arka planı için)
+    var shown: Bool { kind == .snow }
+
+    static let drop: CGImage = {
+        var p = PixelPainter(1, 5)
+        for y in 0..<5 { p.set(0, y, y < 2 ? 0xC8E2FA : 0x8FBDEB) }
+        var rect = NSRect(x: 0, y: 0, width: 1, height: 5)
+        return p.image(scale: 1).cgImage(forProposedRect: &rect, context: nil, hints: nil)!
+    }()
 
     static let flake: CGImage = {
         var p = PixelPainter(5, 5)
@@ -313,15 +325,16 @@ final class SnowController {
         return p.image(scale: 1).cgImage(forProposedRect: &rect, context: nil, hints: nil)!
     }()
 
-    func setShown(_ on: Bool) {
-        guard on != shown else { return }
-        shown = on
-        on ? build() : tearDown()
+    func show(_ k: Precip?) {
+        guard k != kind else { return }
+        tearDown()
+        kind = k
+        if k != nil { build() }
     }
 
     /// Ekranlar değişince yeniden kur
     func rebuild() {
-        guard shown else { return }
+        guard kind != nil else { return }
         tearDown()
         build()
     }
@@ -350,21 +363,33 @@ final class SnowController {
             e.emitterPosition = CGPoint(x: s.frame.width / 2, y: s.frame.height + 10)
             e.emitterSize = CGSize(width: s.frame.width * 1.2, height: 1)
             let c = CAEmitterCell()
-            c.contents = SnowController.flake
             c.magnificationFilter = CALayerContentsFilter.nearest.rawValue
-            c.birthRate = Float(max(2, s.frame.width / 160))
-            c.lifetime = Float(s.frame.height / 30) + 4
-            c.velocity = 38
-            c.velocityRange = 14
             c.emissionLongitude = -.pi / 2      // aşağı
-            c.emissionRange = .pi / 10
-            c.xAcceleration = 3
-            c.scale = 1.6
-            c.scaleRange = 0.8
-            c.alphaRange = 0.4
-            c.alphaSpeed = -0.01
-            c.spin = 0.3
-            c.spinRange = 0.6
+            if kind == .rain {
+                c.contents = SnowController.drop
+                c.birthRate = Float(max(6, s.frame.width / 22))
+                c.lifetime = Float(s.frame.height / 380) + 1
+                c.velocity = 420
+                c.velocityRange = 60
+                c.emissionRange = .pi / 60
+                c.scale = 2
+                c.alphaRange = 0.35
+                c.alphaSpeed = -0.05
+            } else {
+                c.contents = SnowController.flake
+                c.birthRate = Float(max(2, s.frame.width / 160))
+                c.lifetime = Float(s.frame.height / 30) + 4
+                c.velocity = 38
+                c.velocityRange = 14
+                c.emissionRange = .pi / 10
+                c.xAcceleration = 3
+                c.scale = 1.6
+                c.scaleRange = 0.8
+                c.alphaRange = 0.4
+                c.alphaSpeed = -0.01
+                c.spin = 0.3
+                c.spinRange = 0.6
+            }
             e.emitterCells = [c]
             v.layer?.addSublayer(e)
             w.contentView = v

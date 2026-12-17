@@ -46,6 +46,10 @@ enum BedMode { case sleep, lie, sit, happy }
 /// Kısa numaralar
 enum Trick: CaseIterable {
     case scratch, stretch, yawn, alert, tailChase, roll
+    /// Komutla yapılan gösteri numaraları (öğretilir)
+    case highFive, playDead, beg, bow
+    /// yeri koklayıp hazine arar
+    case treasure
     /// "… yapınca" cümleleri için
     var title: String {
         switch self {
@@ -55,6 +59,11 @@ enum Trick: CaseIterable {
         case .alert: return "dikkat kesilme"
         case .tailChase: return "kuyruk kovalama"
         case .roll: return "yuvarlanma"
+        case .highFive: return "beşlik çakma"
+        case .playDead: return "ölü taklidi"
+        case .beg: return "arka ayaklarına kalkma"
+        case .bow: return "selam verme"
+        case .treasure: return "hazine arama"
         }
     }
 }
@@ -268,6 +277,25 @@ final class Dog {
     var lastHide: Double = -1200
     /// Odak modu: uyur, havlamaz, mola hatırlatmaz
     var focusing = false
+    /// Görüşmede (kamera / mikrofon açık): kenara çekilip sessizce yatar
+    var meeting = false
+    /// Görüşme başladığında zaten yataktaydı (bitince kalkmaz)
+    var meetingFromBed = false
+    /// Sessiz olmalı mı (odak ya da görüşme)
+    var quiet: Bool { focusing || meeting }
+    /// Komutla istenen numara: havadaysa / yataktaysa inince yapar
+    var pendingTrick: Trick?
+    /// Beşlik: tıklandı mı
+    var highFived = false
+    /// Hazine: bu kazıda bir şey çıkacak mı, en son ne zaman buldu, bulduğu (çizim için) ve koleksiyonu
+    var treasureLuck = true
+    var lastTreasure: Double = -600
+    var foundTreasure: (item: Treasure, at: Double)?
+    var treasures = TreasureBox()
+    /// Gerçek hava durumu (kapalıysa nil)
+    var weather: WeatherNow?
+    /// Rastgele sayı (testlerde sabitlenir)
+    var dice: () -> Double = { Double.random(in: 0..<1) }
     /// "Bekle" komutu: bu zamana kadar yerinden ayrılmaz
     var stayUntil: Double = -1
     /// Ödül: hangi numaraya verildi
@@ -346,12 +374,26 @@ final class Dog {
 
     /// Yuvarlanırken gövdenin dönüş açısı (derece)
     var bodyRotation: CGFloat {
-        guard state == .trick, trick == .roll else { return 0 }
+        guard state == .trick else { return 0 }
         let t = trickTime
         let a: Double
-        if t < 0.5 { a = 180 * t / 0.5 } else if t < 2.7 { a = 180 } else { a = min(360, 180 + 180 * (t - 2.7) / 0.5) }
-        return CGFloat((a / 45).rounded() * 45)
+        switch trick {
+        case .roll:
+            if t < 0.5 { a = 180 * t / 0.5 } else if t < 2.7 { a = 180 } else { a = min(360, 180 + 180 * (t - 2.7) / 0.5) }
+        case .playDead:
+            // önce dikilir, sonra yana devrilip sırtüstü kalır; sonunda yuvarlanıp kalkar
+            let fall = Dog.deadFall, rise = trickDuration - 0.7
+            if t < fall { a = 0 } else if t < fall + 0.3 { a = 180 * (t - fall) / 0.3 } else if t < rise { a = 180 }
+            else { a = min(360, 180 + 180 * (t - rise) / 0.4) }
+        default:
+            return 0
+        }
+        let r = (a / 45).rounded() * 45
+        return CGFloat(r >= 360 ? 0 : r)
     }
+
+    /// Dönerken eksen: görüntünün ortasının ne kadar altında (ölü taklidinde sırtı yere değsin)
+    var rotationPivot: CGFloat { state == .trick && trick == .playDead ? -12 : -20 }
 
     /// Yürüme döngüsündeki yer (0..1). Zamana değil alınan yola bağlı: patiler yerde kaymaz.
     var walkPhase: Double = 0
@@ -363,6 +405,7 @@ final class Dog {
         case .walking, .climbing:
             return .walk(Int(walkPhase * Double(Sprites.walkFrames)) % Sprites.walkFrames)
         case .idle:
+            if weather?.hot == true { return .pant(Int(anim / 0.18) % 2) }   // sıcakta soluyor
             if anim.truncatingRemainder(dividingBy: 3.7) < 0.13 { return .blink }
             return .stand(Int(anim / 0.2) % 4)
         case .sitting: return .sit(Int(anim / 0.35) % 2)
@@ -397,6 +440,16 @@ final class Dog {
             case .alert: return .alert
             case .tailChase: return .run(Int(walkPhase * Double(Sprites.runFrames)) % Sprites.runFrames)
             case .roll: return bodyRotation == 180 ? .lieHappy(Int(anim / 0.15) % 2) : .lie(0)
+            case .highFive: return highFived ? .happy(Int(anim / 0.11) % 4) : .paw(Int(anim / 0.3) % 2)
+            case .playDead:
+                if bodyRotation != 0 { return .dead }
+                return trickTime < Dog.deadFall ? .alert : .happy(Int(anim / 0.11) % 4)
+            case .beg: return .beg(Int(anim / 0.25) % 2)
+            case .bow: return .bow(Int(anim / 0.2) % 2)
+            case .treasure:
+                if trickTime < Dog.sniffTime { return .eat(Int(anim / 0.3) % 2) }
+                if trickTime < Dog.digEnd { return .dig(Int(anim / 0.16) % 2) }
+                return .happy(Int(anim / 0.11) % 4)
             }
         }
     }
@@ -498,7 +551,7 @@ final class Dog {
                 if timer <= 0 {
                     if state == .sleeping && goal == nil && isNight && bedRect?() != nil {
                         decide()                                         // gece yerde uyuyakaldıysa yatağına geçer
-                    } else if state == .sleeping && goal == nil && !focusing && Double.random(in: 0..<1) < 0.6 {
+                    } else if state == .sleeping && goal == nil && !quiet && Double.random(in: 0..<1) < 0.6 {
                         startTrick(Bool.random() ? .stretch : .yawn)   // uyanınca gerinir / esner
                     } else {
                         decide()
@@ -620,6 +673,7 @@ final class Dog {
         if morningOut { startTrick(.stretch) }
         if pendingDance { pendingDance = false; startDance(demo: true) }
         if let g = pendingGroom { startGroom(g) }
+        if let t = pendingTrick { pendingTrick = nil; perform(t, counted: false) }
     }
 
     private func climb(_ d: CGFloat) {

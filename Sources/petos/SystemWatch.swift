@@ -1,5 +1,6 @@
 import AppKit
 import CoreAudio
+import CoreMediaIO
 
 /// Sistem durumu: mikrofon kullanımda mı (görüşme), müzik çalıyor mu, uygulama hangi klasörden çalışıyor
 enum SystemWatch {
@@ -17,6 +18,30 @@ enum SystemWatch {
         addr.mSelector = kAudioDevicePropertyDeviceIsRunningSomewhere
         guard AudioObjectGetPropertyData(device, &addr, 0, nil, &size, &running) == noErr else { return false }
         return running != 0
+    }
+
+    /// Herhangi bir kamera kullanımda mı (görüntülü görüşme). Yalnızca "çalışıyor mu" bilgisine bakar;
+    /// görüntü almaz, izin gerektirmez.
+    static func cameraInUse() -> Bool {
+        let system = CMIOObjectID(kCMIOObjectSystemObject)
+        var addr = CMIOObjectPropertyAddress(mSelector: CMIOObjectPropertySelector(kCMIOHardwarePropertyDevices),
+                                             mScope: CMIOObjectPropertyScope(kCMIOObjectPropertyScopeGlobal),
+                                             mElement: CMIOObjectPropertyElement(kCMIOObjectPropertyElementMain))
+        var size: UInt32 = 0
+        guard CMIOObjectGetPropertyDataSize(system, &addr, 0, nil, &size) == noErr, size > 0 else { return false }
+        var ids = [CMIOObjectID](repeating: 0, count: Int(size) / MemoryLayout<CMIOObjectID>.size)
+        var used: UInt32 = 0
+        guard CMIOObjectGetPropertyData(system, &addr, 0, nil, size, &used, &ids) == noErr else { return false }
+        for id in ids {
+            var a = CMIOObjectPropertyAddress(mSelector: CMIOObjectPropertySelector(kCMIODevicePropertyDeviceIsRunningSomewhere),
+                                              mScope: CMIOObjectPropertyScope(kCMIOObjectPropertyScopeGlobal),
+                                              mElement: CMIOObjectPropertyElement(kCMIOObjectPropertyElementMain))
+            var running: UInt32 = 0
+            var got: UInt32 = 0
+            if CMIOObjectGetPropertyData(id, &a, 0, nil, UInt32(MemoryLayout<UInt32>.size), &got, &running) == noErr,
+               running != 0 { return true }
+        }
+        return false
     }
 
     /// Başka bir uygulama ses çalıyor mu (müzik, video). Yalnızca "çalıyor mu" bilgisine bakar; sesi dinlemez,
