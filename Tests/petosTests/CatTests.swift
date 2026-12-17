@@ -1,5 +1,7 @@
 import XCTest
+#if canImport(AppKit)
 import AppKit
+#endif
 @testable import petos
 
 /// Reçel: uyur, güneşlenir, sevilir (fazlası pati), Karamel yaklaşınca tıslar
@@ -184,7 +186,7 @@ final class CatTests: XCTestCase {
     }
 
     func testCatSoundsAreSynthesized() {
-        let all = Dictionary(uniqueKeysWithValues: BarkPlayer.allSounds().map { ($0.0, $0.1) })
+        let all = Dictionary(uniqueKeysWithValues: SoundBank.allSounds().map { ($0.0, $0.1) })
         for k in [BarkKind.meow, .mew, .purr, .hiss] {
             let s = all[k]!
             XCTAssertFalse(s.isEmpty)

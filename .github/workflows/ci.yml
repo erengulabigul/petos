@@ -2,11 +2,15 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, windows-port]
   pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
 
 jobs:
   test:
+    if: github.event_name != 'release'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -14,3 +18,74 @@ jobs:
         run: swift build
       - name: Testler
         run: swift test
+
+  # Windows: ortak çekirdek + Win32 kabuğu. Zip, Swift kurulu olmayan bir bilgisayarda da çalışsın diye
+  # Swift çalışma zamanı DLL'leriyle birlikte paketlenir ve öyle denenir.
+  windows:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: compnerd/gha-setup-swift@main
+        with:
+          swift-version: swift-6.4.4-release
+          swift-build: 6.4.4-RELEASE
+
+      - name: Sürüm numarası
+        shell: pwsh
+        run: |
+          $v = (Get-Content VERSION -Raw).Trim()
+          Set-Content Sources/petos/Windows/WinVersion.swift "let appVersion = `"$v`""
+
+      - name: Derle
+        run: swift build -c release -Xlinker /SUBSYSTEM:WINDOWS -Xlinker /ENTRY:mainCRTStartup
+
+      - name: Testler
+        run: swift test
+
+      - name: Paketle
+        shell: pwsh
+        run: |
+          $out = "dist-win/petos"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item .build/release/petos.exe $out/
+          # Swift çalışma zamanı (swiftCore, Foundation, ICU …)
+          $roots = @("$env:LOCALAPPDATA\Programs\Swift", "C:\Program Files\Swift", "C:\Library")
+          $core = Get-ChildItem -Path $roots -Recurse -Filter swiftCore.dll -ErrorAction SilentlyContinue |
+                  Where-Object { $_.FullName -match 'Runtimes' -and $_.FullName -match 'bin' } | Select-Object -First 1
+          if (-not $core) { $core = Get-ChildItem -Path $roots -Recurse -Filter swiftCore.dll -ErrorAction SilentlyContinue | Select-Object -First 1 }
+          Write-Host "Swift çalışma zamanı: $($core.DirectoryName)"
+          Copy-Item "$($core.DirectoryName)\*.dll" $out/
+          # Visual C++ çalışma zamanı (yüklü olmayan bilgisayarlar için)
+          foreach ($d in "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll") {
+            Copy-Item "C:\Windows\System32\$d" $out/ -ErrorAction SilentlyContinue
+          }
+          Copy-Item dist/BENI-OKU-Windows.txt "$out/BENI-OKU.txt"
+          Get-ChildItem $out | Format-Table Name, Length
+          Compress-Archive -Path $out -DestinationPath petos-windows.zip -Force
+
+      - name: Duman testi (yalnızca zip'teki dosyalarla)
+        shell: pwsh
+        run: |
+          Remove-Item -Recurse -Force smoke -ErrorAction SilentlyContinue
+          Expand-Archive petos-windows.zip -DestinationPath smoke
+          $env:PETOS_SMOKE = "$PWD\smoke-result.txt"
+          $env:Path = "C:\Windows\System32;C:\Windows"
+          $p = Start-Process smoke\petos\petos.exe -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "petos 60 saniyede kapanmadı" }
+          Write-Host "çıkış kodu: $($p.ExitCode)"
+          if (-not (Test-Path smoke-result.txt)) { throw "duman testi sonucu yok (açılışta çöktü mü?)" }
+          Get-Content smoke-result.txt
+          if (-not ((Get-Content smoke-result.txt -Raw) -match '^ok ')) { throw "duman testi başarısız" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: petos-windows
+          path: petos-windows.zip
+
+      - name: Sürüme ekle
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" petos-windows.zip --clobber

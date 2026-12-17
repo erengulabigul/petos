@@ -1,5 +1,7 @@
 import XCTest
+#if canImport(AppKit)
 import AppKit
+#endif
 @testable import petos
 
 /// Gösteri numaraları, hazine avı, toplantı modu, gerçek hava durumu
@@ -188,6 +190,7 @@ final class TrickWeatherTests: XCTestCase {
         XCTAssertEqual(Set(TreasureBook.all.map(\.id)).count, TreasureBook.all.count)
     }
 
+    #if canImport(AppKit)  // yalnızca Mac
     func testTreasureBoxSaves() {
         let d = scratchDefaults("treasure")
         var b = TreasureBox()
@@ -203,6 +206,7 @@ final class TrickWeatherTests: XCTestCase {
         XCTAssertTrue(m.items.contains { $0.title.contains("Dinozor fosili ×2") })
         XCTAssertTrue(m.items.contains { $0.title.contains("Hazine aramaya") })
     }
+    #endif
 
     // MARK: Toplantı modu
 
@@ -324,6 +328,7 @@ final class TrickWeatherTests: XCTestCase {
 
     // MARK: Yazı görüntüleri
 
+    #if canImport(AppKit)  // yalnızca Mac
     func testTextImagesAreCached() {
         let a = TextImages.bubble("Hav! Çok güzel bir gün ☀️", maxWidth: 200)
         let b = TextImages.bubble("Hav! Çok güzel bir gün ☀️", maxWidth: 200)
@@ -338,6 +343,7 @@ final class TrickWeatherTests: XCTestCase {
         let rep = a.representations.first as? NSBitmapImageRep
         XCTAssertEqual(rep?.pixelsWide, Int(ceil(a.size.width * TextImages.scale)), "retina çözünürlüğünde")
     }
+    #endif
 
     // MARK: Günlük ve rozetler
 

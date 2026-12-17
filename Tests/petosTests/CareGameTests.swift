@@ -1,5 +1,7 @@
 import XCTest
+#if canImport(AppKit)
 import AppKit
+#endif
 @testable import petos
 
 /// Saklambaç, odak modu, banyo / tarama, rozetler, yatak ve kap
@@ -250,6 +252,7 @@ final class CareGameTests: XCTestCase {
         XCTAssertEqual(Diary.load(from: d).totals.found, 1)
     }
 
+    #if canImport(AppKit)  // yalnızca Mac
     func testBadgeMenuShowsEarnedAndLocked() {
         var diary = Diary()
         diary.add(\.treats)
@@ -261,6 +264,7 @@ final class CareGameTests: XCTestCase {
         XCTAssertTrue(titles.contains("Kilitli"))
         XCTAssertTrue(titles.contains { $0.contains("Yüz oyun") && $0.contains("(0/100)") })
     }
+    #endif
 
     // MARK: Yatak ve kap
 
@@ -273,6 +277,7 @@ final class CareGameTests: XCTestCase {
         XCTAssertLessThanOrEqual(PixelFont.pixels("Çok uzun bir köpek adı", maxWidth: 56).width, 56)
     }
 
+    #if canImport(AppKit)  // yalnızca Mac
     func testBedAndBowlStylesKeepSizeAndDiffer() {
         let plain = BedArt.images(BedStyle())
         let named = BedArt.images(BedStyle(color: .pink, pattern: .bones, name: "Karamel"))
@@ -286,7 +291,9 @@ final class CareGameTests: XCTestCase {
         XCTAssertNotEqual(BowlArt.image(3, style: BowlStyle()).tiffRepresentation,
                           BowlArt.image(3, style: BowlStyle(color: .blue)).tiffRepresentation)
     }
+    #endif
 
+    #if canImport(AppKit)  // yalnızca Mac
     func testFurniturePrefsSaved() {
         let d = scratchDefaults("furn")
         let p = Prefs(defaults: d)
@@ -296,4 +303,5 @@ final class CareGameTests: XCTestCase {
         XCTAssertEqual(q.bedStyle, BedStyle(color: .green, pattern: .dots, name: nil))
         XCTAssertEqual(q.bowlStyle, BowlStyle(color: .purple, mark: .heart))
     }
+    #endif
 }

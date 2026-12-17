@@ -1,0 +1,30 @@
+petos — masaüstünde gezen köpek Karamel 🐶 ve kedisi Reçel 🐱 (Windows deneme sürümü)
+
+KURULUM
+1) petos-windows.zip dosyasına sağ tıkla → "Tümünü ayıkla…" → bir klasöre çıkar
+   (ör. Belgeler\petos). Zip'in içinden doğrudan çalıştırma: çalışmaz.
+2) Çıkan klasördeki petos.exe'ye çift tıkla.
+3) Mavi bir "Windows bilgisayarınızı korudu" uyarısı çıkarsa (bir kere yapılır):
+   "Ek bilgi" yazısına tıkla → "Yine de çalıştır".
+   (Program imzalı olmadığı için çıkar; zararlı değil.)
+4) İlk açılışta "Windows açılınca petos da başlasın mı?" diye sorar. Sonra menüden değiştirebilirsin.
+
+MENÜ
+• Saatin yanındaki köpek simgesine tıkla (sol ya da sağ tık). Görünmüyorsa ^ okuna tıkla;
+  istersen simgeyi oradan görev çubuğuna sürükleyip hep görünür yapabilirsin.
+• Karamel'e ya da Reçel'e sağ tıklamak da menüyü açar.
+
+KULLANIM
+• Karamel ve Reçel pencerelerin üstünde gezer, zıplar, tırmanır.
+• Tıkla: havlar / miyavlar. Üstünde imleci gezdir: sevilir, kalpler çıkar.
+• Tutup sürükle: kucağına alırsın, bırakınca düşer (fırlatabilirsin de).
+• Yatak ve mama kapları sürüklenip istenen yere konabilir. Mama kabına tıklamak onu doldurur.
+• Menüden: çağır, ödül ver, top/kemik/halat/tilki at, lazer noktası, yatağına yatır,
+  Reçel'e balık ver, tüylerini tara, gizle / göster, ses aç / kapat.
+
+KAPATMA / SİLME
+• Menü → Çıkış.
+• Silmek için: önce menüden "Windows açılınca başlat" işaretini kaldır, sonra klasörü sil.
+
+Bu ilk Windows sürümü: Mac sürümündeki bazı şeyler (kıyafetler, günlük, rozetler, hava durumu,
+odak, fotoğraf …) henüz yok. Bir sorun görürsen ekran görüntüsüyle haber ver 🙂

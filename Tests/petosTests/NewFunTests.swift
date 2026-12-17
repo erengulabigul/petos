@@ -1,5 +1,7 @@
 import XCTest
+#if canImport(AppKit)
 import AppKit
+#endif
 @testable import petos
 
 final class SeasonTests: XCTestCase {
@@ -95,6 +97,7 @@ final class DiaryTests: XCTestCase {
         XCTAssertTrue(Diary.note(l, hour: 9, hungry: true).contains("acıkt"))
     }
 
+    #if canImport(AppKit)  // yalnızca Mac
     func testMenuShowsTodayAndPastDays() {
         var d = Diary()
         d.add(\.plays, 2, on: date(12, 15))
@@ -104,6 +107,7 @@ final class DiaryTests: XCTestCase {
         XCTAssertTrue(titles.contains("🍪 1 ödül kazandım"))
         XCTAssertNotNil(m.items.first { $0.title == "Önceki günler" }?.submenu)
     }
+    #endif
 }
 
 final class NewFunTests: XCTestCase {
@@ -239,6 +243,7 @@ final class NewFunTests: XCTestCase {
         }
     }
 
+    #if canImport(AppKit)  // yalnızca Mac
     func testEveryClothTakesTheChosenColor() {
         for cloth in Cloth.allCases where cloth != .none {
             XCTAssertTrue(cloth.colorable)
@@ -247,7 +252,9 @@ final class NewFunTests: XCTestCase {
             XCTAssertNotEqual(blue.tiffRepresentation, red.tiffRepresentation, "\(cloth) seçilen rengi kullanmalı")
         }
     }
+    #endif
 
+    #if canImport(AppKit)  // yalnızca Mac
     func testDecorArtAndPhotoWithCake() {
         for k in [DecorKind.tree, .pumpkin, .flowers, .cake] {
             XCTAssertEqual(k.frames.count, 2)
@@ -257,4 +264,5 @@ final class NewFunTests: XCTestCase {
         let img = Photo.render(dog: dog, name: "Karamel", decor: .cake)
         XCTAssertNotNil(img.tiffRepresentation)
     }
+    #endif
 }

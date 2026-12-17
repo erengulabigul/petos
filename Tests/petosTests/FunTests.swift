@@ -1,5 +1,7 @@
 import XCTest
+#if canImport(AppKit)
 import AppKit
+#endif
 @testable import petos
 
 final class HolidayTests: XCTestCase {
@@ -123,6 +125,7 @@ final class FunTests: XCTestCase {
         XCTAssertEqual(Sprites.rect(for: hat).minY, Sprites.rect(for: plain).minY, "alt kenar aynı yerde kalmalı")
     }
 
+    #if canImport(AppKit)  // yalnızca Mac
     func testPhotoRenders() {
         dog.look.hat = .santa; dog.season = .winter
         dog.say("Hav!")
@@ -131,7 +134,9 @@ final class FunTests: XCTestCase {
         XCTAssertEqual(dog.speech, "Hav!", "fotoğraf çekerken balonu geri koymalı")
         XCTAssertNotNil(img.tiffRepresentation)
     }
+    #endif
 
+    #if canImport(AppKit)  // yalnızca Mac
     func testFeatureGuideMenuRunsActions() {
         var ran = 0
         let guide = FeatureGuide()
@@ -149,4 +154,5 @@ final class FunTests: XCTestCase {
         for i in items { _ = (i.target as? NSObject)?.perform(i.action!, with: i) }
         XCTAssertEqual(ran, 11)
     }
+    #endif
 }
