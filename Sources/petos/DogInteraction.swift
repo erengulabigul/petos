@@ -8,6 +8,7 @@ extension Dog {
     /// Menüden verilen komut
     func command(_ c: Command) {
         lastAttention = clock
+        diary.add(\.commands)
         lastCommand = (c, clock)
         switch state {
         case .held, .airborne, .climbing, .eating, .snacking:
@@ -141,6 +142,7 @@ extension Dog {
         switch state {
         case .inBed:
             if bedMode != .happy {
+                diary.add(\.pets)
                 bedMode = .happy
                 say(["Ohh...", "Mmm...", "Çok güzel!"].randomElement()!, for: 1.6)
             }
@@ -155,6 +157,7 @@ extension Dog {
             goal = nil
             plan = nil
             running = false
+            if state != .petted { diary.add(\.pets) }
             state = .petted
             say(["Ohh, çok güzel!", "Mmm...", "Kaşı kaşı!", "Daha daha!"].randomElement()!, for: 1.6)
         default:
@@ -192,6 +195,7 @@ extension Dog {
         running = false
         state = .trick
         lastTrick = (t, clock)
+        diary.add(\.tricks)
     }
 
     func updateTrick(_ dt: Double) {
@@ -215,6 +219,13 @@ extension Dog {
         case .stretch where morningOut:
             morningOut = false
             startTrick(.yawn)
+        case .stretch where pendingVisit != nil:
+            startTrick(.yawn)
+        case .yawn where pendingVisit != nil:
+            let msg = pendingVisit!
+            pendingVisit = nil
+            state = .idle
+            setGoal(.visit(msg))
         default:
             state = .idle; timer = 0.4
         }
@@ -241,18 +252,29 @@ extension Dog {
         onBark?(.single)
     }
 
-    /// Uzun süredir bilgisayar başındasın
-    func remindBreak() {
-        let msg = ["Mola ver, oynayalım!", "Biraz dinlen!", "Hadi mola!"].randomElement()!
+    /// Uzun süredir bilgisayar başındasın. nth: kaçıncı hatırlatma (ilki nazik, sonrakiler ısrarcı)
+    func remindBreak(nth: Int = 0) {
+        let msg = nth == 0
+            ? ["Uzun süredir çalışıyoruz. Mola verelim mi?", "Hadi biraz gerinelim, mola!", "Gözlerini dinlendir, biraz mola?"].randomElement()!
+            : ["Hâlâ çalışıyorsun... Bir mola?", "Molaa! Lütfen? 🥺", "Biraz su iç, gerin!"].randomElement()!
         switch state {
         case .inBed:
             bedMode = .sit; timer = 4
             say(msg, for: 4); onBark?(.whine)
-        case .held, .eating:
+        case .held, .eating, .snacking, .dancing, .tugging, .airborne, .climbing:
             say(msg, for: 3)
         default:
-            if goal?.isPlay == true || state == .tugging { say(msg, for: 3); return }
-            setGoal(.visit(msg))
+            if goal != nil && goal != .chase { say(msg, for: 3); return }
+            // önce kendisi gerinir ve esner, sonra yanına gelip mola ister
+            if platformID != nil {
+                goal = nil
+                cuddling = false
+                pendingVisit = msg
+                say("Uff, çok oturduk...", for: 1.6)
+                startTrick(.stretch)
+            } else {
+                setGoal(.visit(msg))
+            }
         }
     }
 

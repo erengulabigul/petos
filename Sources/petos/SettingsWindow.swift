@@ -74,14 +74,38 @@ struct SettingsView: View {
                 Text("⌘ tuşunu basılı tutarken \(Turkish.genitive(prefs.dogName)) altındaki pencereye tıklayabilirsin.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
+            Section("Dolap") {
+                HStack(alignment: .center, spacing: 16) {
+                    VStack(alignment: .leading) {
+                        Picker("Boynunda", selection: $prefs.neckItem) {
+                            ForEach(NeckItem.allCases) { Text($0.label).tag($0) }
+                        }
+                        Picker("Rengi", selection: $prefs.wearColor) {
+                            ForEach(WearColor.allCases) { Text("\($0.swatch) \($0.label)").tag($0) }
+                        }
+                        .disabled(prefs.neckItem == .none)
+                        Picker("Gözlük", selection: $prefs.eyewear) {
+                            ForEach(Eyewear.allCases) { Text($0.label).tag($0) }
+                        }
+                    }
+                    let img = Sprites.image(.sit(0), look: Look(neck: prefs.neckItem, color: prefs.wearColor, eyes: prefs.eyewear))
+                    Image(nsImage: img)
+                        .interpolation(.none)
+                        .resizable()
+                        .frame(width: img.size.width * 1.2, height: img.size.height * 1.2)
+                }
+            }
             Section("Eğlence") {
                 Toggle("Müzik çalınca dans etsin", isOn: $prefs.danceToMusic)
-                Picker("Yılbaşı süsleri", selection: $prefs.holidayMode) {
+                Picker("Mevsim süsleri", selection: $prefs.holidayMode) {
                     ForEach(HolidayMode.allCases) { Text($0.label).tag($0) }
                 }
-                Toggle("Masaüstüne kar yağsın", isOn: $prefs.snow)
+                Toggle("Yılbaşında masaüstüne kar yağsın", isOn: $prefs.snow)
                     .disabled(prefs.holidayMode == .off)
-                Text("Yılbaşında \(prefs.dogName) Noel şapkası takar, yatağın yanında bir çam ağacı durur. Kar, pencerelerin arkasında, masaüstünde yağar.")
+                Text("Yılbaşı (15 Aralık – 6 Ocak): Noel şapkası, çam ağacı, kar. Cadılar Bayramı (20 Ekim – 1 Kasım): cadı şapkası, kabak. Bahar (21 Mart – 31 Mayıs): çiçekler. Yaz (Haziran – Ağustos): güneş gözlüğü.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                DatePicker("Doğum günü", selection: $prefs.birthday, in: ...Date(), displayedComponents: .date)
+                Text("Doğum gününde \(prefs.dogName) parti şapkası takar, yatağının yanında pasta olur, konfeti yağar ve özel dansını yapar.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Section("Güncelleme") {
@@ -92,6 +116,6 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 440, height: 640)   // küçük ekranlara da sığsın; içerik kaydırılabilir
+        .frame(width: 460, height: 660)   // küçük ekranlara da sığsın; içerik kaydırılabilir
     }
 }

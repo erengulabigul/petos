@@ -50,7 +50,7 @@ enum Sprites {
     static let runDuty = 0.32
     static var runCycleDistance: CGFloat { CGFloat(runStride / runDuty / unit) * scale }
 
-    private struct Key: Hashable { let f: Frame; let carry: Carry; let hat: Bool }
+    private struct Key: Hashable { let f: Frame; let carry: Carry; let look: Look }
     private static var cache: [Key: NSImage] = [:]
 
     /// Görüntünün boyu (şapkalı karelerde görüntü bundan hatRows satır daha uzundur; fazlası üsttedir)
@@ -74,18 +74,18 @@ enum Sprites {
 
     private static func point(_ v: V2) -> CGPoint { CGPoint(x: v.x / unit * Double(scale), y: v.y / unit * Double(scale)) }
 
-    /// hat: Noel şapkası (yılbaşı modu)
-    static func image(_ f: Frame, carry: Carry = .none, hat: Bool = false) -> NSImage {
-        let key = Key(f: f, carry: carry, hat: hat)
+    /// look: üstündekiler (şapka, boyun aksesuarı, gözlük)
+    static func image(_ f: Frame, carry: Carry = .none, look: Look = .plain) -> NSImage {
+        let key = Key(f: f, carry: carry, look: look)
         if let img = cache[key] { return img }
         var c = Canvas()
         var p = Rig.pose(for: f)
         if carry != .none { p.carry = true; p.carryBall = carry == .ball; p.tongue = false; p.mouthOpen = false }
-        Rig.draw(p, on: &c)
-        if hat {
+        Rig.draw(p, on: &c, look: look)
+        if let hat = look.hat {
             // şapkalı karelerde üstte boşluk: görüntü yukarı doğru uzar, alt kenar ve ölçüler aynı kalır
             c = c.padded(top: hatRows)
-            Rig.drawHat(p, shiftRows: hatRows, &c)
+            Rig.drawHat(hat, p, shiftRows: hatRows, &c)
         }
         let img = c.makeImage(scale: scale)
         cache[key] = img
@@ -95,7 +95,11 @@ enum Sprites {
 
 // MARK: - Malzemeler ve renkler
 
-enum Mat: UInt8 { case none = 0, coat, coatFar, ear, nose, eye, shine, tongue, mouth, ball, hatRed, hatWhite }
+enum Mat: UInt8 {
+    case none = 0, coat, coatFar, ear, nose, eye, shine, tongue, mouth, ball, hatRed, hatWhite
+    // aksesuarlar
+    case witch, gold, glass, lens, rim, blue, green, pink, purple, yellow, orange
+}
 
 private let ramps: [Mat: [UInt32]] = [      // koyu, ana, açık, parlak
     .coat:    [0xB9572C, 0xE0913F, 0xF0AC57, 0xF8CB82],
@@ -109,6 +113,17 @@ private let ramps: [Mat: [UInt32]] = [      // koyu, ana, açık, parlak
     .ball:    [0x1F6B2A, 0x34A03C, 0x62CC5A, 0xF2F7EC],   // yeşil top; 3 = beyaz dikiş
     .hatRed:  [0x8E1B22, 0xC8323A, 0xE2525A, 0xF07A80],   // Noel şapkası
     .hatWhite: [0xB8C0CC, 0xDCE2EA, 0xF6F8FB, 0xFFFFFF],
+    .witch:   [0x17142A, 0x262140, 0x3A3460, 0x544C84],   // cadı şapkası
+    .gold:    [0x9A6A12, 0xD9A22C, 0xF2C94E, 0xFFF0A8],   // künye, toka
+    .glass:   [0x0E1218, 0x1A222E, 0x2C3846, 0xCFE4F6],   // güneş gözlüğü camı; 3 = parıltı
+    .lens:    [0x8EB4D2, 0xB8D6EC, 0xDAECF8, 0xFFFFFF],   // yuvarlak gözlük camı
+    .rim:     [0x120C0A, 0x2A1E1A, 0x40302A, 0x5A463C],   // gözlük çerçevesi
+    .blue:    [0x1F4E9A, 0x3478D8, 0x5C9AF0, 0x9CC4FA],
+    .green:   [0x1F6B34, 0x34A04E, 0x5CC46C, 0x9AE0A0],
+    .pink:    [0xB0406E, 0xE06A9A, 0xF496BC, 0xFCC4DA],
+    .purple:  [0x4E2A78, 0x7A48B4, 0xA070DC, 0xC8A4F2],
+    .yellow:  [0xB8860E, 0xEDBE2E, 0xF8D85A, 0xFFF0A0],
+    .orange:  [0xA8480E, 0xE07824, 0xF49A44, 0xFCC07A],
 ]
 private let outlineColor: UInt32 = 0x1E120C
 
@@ -604,7 +619,8 @@ enum Rig {
     // MARK: Çizim
 
     static let layerFarHind = 1, layerFarFront = 2, layerTail = 3, layerBody = 4,
-               layerNearHind = 5, layerNearFront = 6, layerHead = 7, layerEar = 8, layerHat = 9
+               layerNearHind = 5, layerNearFront = 6, layerHead = 7, layerEar = 8, layerHat = 9,
+               layerWear = 10, layerGlasses = 11
     static let headScale = 1.25
 
     /// Tüy salınımı: (yatay, dikey) piksel kayması
@@ -613,7 +629,7 @@ enum Rig {
         return (Int((sin(a) * 0.6).rounded()), 0)   // yalnızca hafif yatay kıpırtı
     }
 
-    static func draw(_ p: RigPose, on c: inout Canvas) {
+    static func draw(_ p: RigPose, on c: inout Canvas, look: Look = .plain) {
         let legs = p.legs
         let (sx, sy) = sway(p)
         // 1) uzak bacaklar
@@ -665,6 +681,10 @@ enum Rig {
 
         // 5) kafa
         drawHead(p, ha, &c, sway: (sx, sy))
+
+        // 6) aksesuarlar (kulağın üstünde görünür)
+        if look.neck != .none { drawNeck(look.neck, look.color.mat, p, ha, &c) }
+        if look.eyes != .none { drawEyewear(look.eyes, p, ha, &c) }
     }
 
     /// Karın ve göğüs altındaki saçaklı tüyler
@@ -810,7 +830,7 @@ enum Rig {
 
     /// Noel şapkası: kafatasının üstünde beyaz kenar, arkaya sarkan kırmızı külah, ucunda ponpon.
     /// shiftRows: tuvalin üstüne eklenen boş satır sayısı (geometri o kadar aşağı kayar)
-    static func drawHat(_ p: RigPose, shiftRows: Int, _ c: inout Canvas) {
+    static func drawSantaHat(_ p: RigPose, shiftRows: Int, _ c: inout Canvas) {
         let k = headScale, r = p.headRot
         let a0 = body(p, headAnchor) + p.headOffset + V2(0, Double(shiftRows) * Canvas.u)
         func hp(_ x: Double, _ y: Double) -> V2 { a0 + rotate(V2(x, y) * k, r) }

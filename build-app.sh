@@ -44,7 +44,7 @@ cp "$BIN" "$APP/Contents/MacOS/$APP_NAME"
 echo "==> İkon üretiliyor"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-swiftc -O -parse-as-library Sources/petos/Sprites.swift tools/IconGen.swift -o "$TMP/icongen"
+swiftc -O -parse-as-library Sources/petos/Sprites.swift Sources/petos/Wardrobe.swift tools/IconGen.swift -o "$TMP/icongen"
 "$TMP/icongen" "$TMP/AppIcon.iconset"
 iconutil -c icns "$TMP/AppIcon.iconset" -o "$APP/Contents/Resources/AppIcon.icns"
 

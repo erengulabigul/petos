@@ -15,12 +15,16 @@ macOS için küçük bir masaüstü hayvanı. Karamel pencerelerin üstünde gez
 - **Hoş geldin:** Ekran kilidini açınca ya da uzun bir aradan sonra koşup karşılar; ne kadar uzun yoksan o kadar sevinir.
 - **Müzikle dans:** Başka bir uygulama müzik çalınca dans eder (görüşmedeyken etmez).
 - **Fotoğraf:** Menüden Karamel'in o anki hâlinin çerçeveli bir fotoğrafı Resimler › petos klasörüne kaydedilir ve panoya kopyalanır.
-- **Yılbaşı:** 15 Aralık – 6 Ocak arası Noel şapkası takar, yatağın yanında çam ağacı durur, masaüstüne kar yağar (ayarlardan değiştirilebilir).
+- **Mevsim süsleri:** Yılbaşında (15 Aralık – 6 Ocak) Noel şapkası, çam ağacı ve kar; Cadılar Bayramı'nda (20 Ekim – 1 Kasım) cadı şapkası ve kabak; baharda (21 Mart – 31 Mayıs) çiçekler; yazın (Haziran – Ağustos) güneş gözlüğü. Ayarlardan belirli bir mevsim seçilebilir ya da kapatılabilir.
+- **Doğum günü:** Doğum gününde (varsayılan: kurulduğu gün, ayarlardan değiştirilebilir) parti şapkası takar, yatağının yanında pasta olur, konfeti yağar, özel dansını yapıp yaşını söyler.
+- **Dolap:** Tasma, bandana ya da papyon (altı renk) ve yuvarlak gözlük / güneş gözlüğü. Menüden ya da ayarlardan önizlemeyle seçilir; fotoğraflarda da görünür.
+- **Lazer noktası:** İmlecin ucunda kırmızı bir nokta; Karamel kovalar, üstüne atlar ama nokta hep kaçar. Bir süre sonra yorulur.
+- **Günlük:** Menüdeki 📔 Günlük'te o gün neler yaptığınız yazar (oyun, mama, ödül, okşanma, uyku, numaralar, dans, karşılama, mola, fotoğraf) ve Karamel'in kısa bir notu. Son iki hafta saklanır.
 - **Güncelleme:** Yeni sürüm çıkınca menüde görünür, tek tıkla kurulup yeniden açılır.
 - **Okşama:** İmleci yavaşça üstünde gezdirince kuyruk sallar, kalpler çıkar.
 - **Bakım:** Açlık ve keyif zamanla değişir ve kaydedilir. Uygulama kapalıyken de Karamel acıkır.
 - **Gün düzeni:** Gece yatağına gider, sabah gerinip esneyerek kalkar. Saatler ayarlardan değiştirilebilir.
-- **Mola hatırlatıcısı:** Uzun süre ara vermeden çalışınca gelip mola vermeni söyler.
+- **Mola arkadaşı:** Uzun süre ara vermeden çalışınca önce kendisi gerinip esner, sonra gelip mola ister. Mola verip (en az 3 dakika) dönünce sevinir; görmezden gelirsen biraz daha ısrar eder.
 - **Bildirimler:** Bildirim gelince havlar. Görüşmedeyken (mikrofon kullanımdayken) sessiz kalır.
 - **Çoklu ekran:** Bütün ekranlarda gezebilir. Ekran çıkarılınca eşyaları görünür bir yere taşınır.
 - **Gizlilik:** Tam ekran uygulamalarda görünmez. İstersen ekran paylaşımında da gizlenir. Tek kısayolla gizlenip gösterilebilir.
@@ -81,9 +85,10 @@ Sürüm numarası `VERSION` dosyasından okunur. Derleme numarası commit sayıs
   `com.petos.debug.throwToy` (object: `"ball"`, `"bone"`, `"rope"`, `"fox"`, `"treat"`) oyuncak atar,
   `com.petos.debug.command` (object: `"0"` Otur, `"1"` Yat, `"2"` Gel, `"3"` Bekle) komut verir,
   `com.petos.debug.music` (object: `"1"` / `"0"`) müzik başladı / bitti der, `com.petos.debug.welcome`
-  (object: dakika) karşılamayı, `com.petos.debug.photo` fotoğrafı dener.
+  (object: dakika) karşılamayı, `com.petos.debug.photo` fotoğrafı dener. `com.petos.debug.laser` lazeri açıp kapatır,
+  `com.petos.debug.birthday` doğum gününü, `com.petos.debug.breakReminder` / `breakDone` mola hatırlatmasını ve moladan dönüşü dener.
   Bu tetikleyiciler yayın (release) sürümünde yoktur.
-- `PETOS_PREVIEW_DIR=/tmp/petos-onizleme swift test --filter PreviewTests` çizimlerin önizlemelerini üretir (`scenes.png`, `hats.png`, `dance.png`, `photo.png`, `menu.png`).
+- `PETOS_PREVIEW_DIR=/tmp/petos-onizleme swift test --filter PreviewTests` çizimlerin önizlemelerini üretir (`scenes.png`, `hats.png`, `wardrobe.png`, `decor.png`, `dance.png`, `photo.png`, `photo-birthday.png`, `menu.png`).
 
 ## Kod yapısı
 
@@ -96,10 +101,13 @@ Sürüm numarası `VERSION` dosyasından okunur. Derleme numarası commit sayıs
 | `DogCare.swift` | Mama ve yatak |
 | `DogInteraction.swift` | Fare, komutlar, okşama, numaralar, bildirim ve mola |
 | `DogPlay.swift` | Oyuncaklar: getirme, kemirme ve gömme, sarılma, çekiştirme, ödülle öğrenme |
-| `DogFun.swift` | Müzikle dans, hoş geldin karşılaması |
-| `Decor.swift`, `Photo.swift` | Yılbaşı süsleri (çam ağacı, kar); fotoğraf kartı |
+| `DogFun.swift` | Müzikle dans, hoş geldin karşılaması, doğum günü, uyku sayacı |
+| `Laser.swift` | Lazer noktası: kovalama mantığı ve imleçteki nokta |
+| `Diary.swift` | Günlük: günlük sayılar, kayıt ve menüsü |
+| `Wardrobe.swift` | Şapkalar (Noel, cadı, parti, çiçek), tasma / bandana / papyon, gözlükler |
+| `Decor.swift`, `Photo.swift` | Yatak yanı süsleri (çam ağacı, kabak, çiçekler, pasta), kar, konfeti; fotoğraf kartı |
 | `FeatureGuide.swift` | Menüdeki "Neler yapabilir?" rehberi |
-| `Needs.swift` | Açlık/keyif ve öğrenilen numaralar (kalıcı), gün düzeni, Türkçe ekler |
+| `Needs.swift` | Açlık/keyif ve öğrenilen numaralar (kalıcı), mevsimler, doğum günü, gün düzeni, Türkçe ekler |
 | `Prefs.swift`, `SettingsWindow.swift` | Ayarlar ve ayarlar penceresi (SwiftUI) |
 | `Sprites.swift` | İskelet (rig) tabanlı pixel-art köpek çizimi |
 | `Bark.swift` | Sentezlenen köpek sesleri (formant sentezi) |

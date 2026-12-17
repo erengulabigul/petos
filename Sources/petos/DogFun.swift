@@ -65,6 +65,7 @@ extension Dog {
 
     func startDance(demo: Bool = false) {
         guard platformID != nil else { return }
+        diary.add(\.dances)
         danceDemo = demo
         plan = nil; running = false
         cuddling = false
@@ -74,8 +75,13 @@ extension Dog {
         danceDir = facing
         lastAttention = clock
         needs.cheer(0.05)
-        say(["Müzik! 🎵", "Dans zamanı!", "Bu şarkıyı sevdim!", "Hadi dans!"].randomElement()!, for: 1.8)
-        onBark?(.small)
+        if partyAge != nil {
+            say("Bugün benim doğum günüm! 🎂", for: 3)
+            onBark?(.double)
+        } else {
+            say(["Müzik! 🎵", "Dans zamanı!", "Bu şarkıyı sevdim!", "Hadi dans!"].randomElement()!, for: 1.8)
+            onBark?(.small)
+        }
     }
 
     func updateDance(_ dt: Double) {
@@ -95,16 +101,49 @@ extension Dog {
         lastDanceEnd = clock
         state = .sitting; timer = 2.5
         facing = danceDir
-        if Bool.random() { say(["Çok eğlendim!", "Başım döndü!", "Bir daha!"].randomElement()!, for: 1.6) }
+        if let age = partyAge {
+            partyAge = nil
+            say(age > 0 ? "Artık \(age) yaşındayım! 🎉" : "En güzel parti! 🎉", for: 3)
+            onBark?(.double)
+            for i in 0..<5 { hearts.append(Heart(dx: CGFloat(i - 2) * 10, age: 0)) }
+        } else if Bool.random() {
+            say(["Çok eğlendim!", "Başım döndü!", "Bir daha!"].randomElement()!, for: 1.6)
+        }
+    }
+
+    // MARK: - Doğum günü
+
+    /// Doğum günü kutlaması: özel dans, bitince yaşını söyler
+    func celebrateBirthday(age: Int) {
+        partyAge = age
+        needs.cheer(0.3)
+        demoDance()
+        if state != .dancing && !pendingDance { say("Bugün benim doğum günüm! 🎂", for: 3) }
+    }
+
+    // MARK: - Günlük
+
+    /// Uyuduğu süreyi dakikada bir günlüğe yazar
+    func trackSleep(_ dt: Double) {
+        let asleep = state == .sleeping || (state == .inBed && bedMode == .sleep) || (state == .lying && cuddling && isNight)
+        guard asleep else { return }
+        sleepAccum += dt
+        if sleepAccum >= 60 { diary.addSleep(sleepAccum); sleepAccum = 0 }
     }
 
     // MARK: - Hoş geldin
 
     /// Sahibi bilgisayarın başına döndü (kilit açıldı / ekran uyandı). away: kaç saniye yoktu
-    func welcome(away: Double, newYear: Bool = false) {
+    /// afterBreak: mola hatırlatmasından sonra mola verip döndü
+    func welcome(away: Double, newYear: Bool = false, afterBreak: Bool = false) {
         lastAttention = clock
         needs.cheer(min(0.3, 0.05 + away / 3600 * 0.08))
-        if newYear {
+        diary.add(\.greets)
+        if afterBreak {
+            diary.add(\.breaks)
+            needs.cheer(0.1)
+            greeting = ["Aferin! Mola iyi geldi mi? 💕", "Dinlendin mi? Ben seni bekledim!", "Mola süperdi! Hadi devam!"].randomElement()!
+        } else if newYear {
             greeting = "Mutlu yıllar! 🎉"
         } else if away > 3 * 3600 {
             greeting = ["Seni çok özledim!", "Sonunda geldin!", "Neredeydin? Çok özledim!"].randomElement()!

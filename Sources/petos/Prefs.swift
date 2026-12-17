@@ -86,8 +86,14 @@ final class Prefs: ObservableObject {
     @Published var hideShortcut: Shortcut { didSet { d.set(hideShortcut.rawValue, forKey: "hideShortcut"); changed() } }
     @Published var hideInFullScreen: Bool { didSet { d.set(hideInFullScreen, forKey: "hideInFullScreen"); changed() } }
     @Published var hideFromCapture: Bool { didSet { d.set(hideFromCapture, forKey: "hideFromCapture"); changed() } }
-    /// Yılbaşı süsleri: otomatik (15 Aralık – 6 Ocak), açık, kapalı
+    /// Mevsim süsleri: takvime göre, belirli bir mevsim ya da kapalı
     @Published var holidayMode: HolidayMode { didSet { d.set(holidayMode.rawValue, forKey: "holidayMode"); changed() } }
+    /// Dolap: boyun aksesuarı, rengi, gözlük
+    @Published var neckItem: NeckItem { didSet { d.set(neckItem.rawValue, forKey: "neckItem"); changed() } }
+    @Published var wearColor: WearColor { didSet { d.set(wearColor.rawValue, forKey: "wearColor"); changed() } }
+    @Published var eyewear: Eyewear { didSet { d.set(eyewear.rawValue, forKey: "eyewear"); changed() } }
+    /// Doğum günü (varsayılan: ilk kurulduğu gün)
+    @Published var birthday: Date { didSet { d.set(birthday.timeIntervalSince1970, forKey: "birthday"); changed() } }
     /// Yılbaşında masaüstüne kar yağsın
     @Published var snow: Bool { didSet { d.set(snow, forKey: "snow"); changed() } }
     /// Başka bir uygulama müzik çalınca dans etsin
@@ -115,6 +121,13 @@ final class Prefs: ObservableObject {
         hideFromCapture = get("hideFromCapture", false)
         autoUpdate = get("autoUpdate", true)
         holidayMode = HolidayMode(rawValue: get("holidayMode", "")) ?? .auto
+        neckItem = NeckItem(rawValue: get("neckItem", "")) ?? .none
+        wearColor = WearColor(rawValue: get("wearColor", "")) ?? .red
+        eyewear = Eyewear(rawValue: get("eyewear", "")) ?? .none
+        // ilk açılış günü kaydedilir: doğum günü varsayılan olarak o gün
+        if defaults.object(forKey: "firstLaunch") == nil { defaults.set(Date().timeIntervalSince1970, forKey: "firstLaunch") }
+        let first = defaults.double(forKey: "firstLaunch")
+        birthday = Date(timeIntervalSince1970: get("birthday", first))
         snow = get("snow", true)
         danceToMusic = get("danceToMusic", true)
     }
@@ -130,21 +143,28 @@ final class Prefs: ObservableObject {
     private func changed() { onChange?() }
 }
 
+/// Mevsim süsleri ayarı. "on" eski sürümlerdeki "yılbaşı hep açık" seçeneği (kayıtlı değer bozulmasın diye adı aynı).
 enum HolidayMode: String, CaseIterable, Identifiable {
-    case auto, on, off
+    case auto, on, halloween, spring, summer, off
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .auto: return "Otomatik (15 Aralık – 6 Ocak)"
-        case .on: return "Açık"
+        case .auto: return "Takvime göre"
+        case .on: return "Hep yılbaşı"
+        case .halloween: return "Hep Cadılar Bayramı"
+        case .spring: return "Hep bahar"
+        case .summer: return "Hep yaz"
         case .off: return "Kapalı"
         }
     }
-    func active(on date: Date = Date()) -> Bool {
+    func season(on date: Date = Date()) -> Season? {
         switch self {
-        case .auto: return Holiday.inSeason(date)
-        case .on: return true
-        case .off: return false
+        case .auto: return Season.current(date)
+        case .on: return .winter
+        case .halloween: return .halloween
+        case .spring: return .spring
+        case .summer: return .summer
+        case .off: return nil
         }
     }
 }

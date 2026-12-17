@@ -103,6 +103,64 @@ struct Learning: Equatable {
 }
 
 /// Yılbaşı: 15 Aralık – 6 Ocak arası süsler
+/// Mevsim süsleri
+enum Season: String, CaseIterable {
+    case winter, halloween, spring, summer
+
+    /// Takvime göre: yılbaşı 15 Aralık – 6 Ocak, Cadılar Bayramı 20 Ekim – 1 Kasım,
+    /// bahar 21 Mart – 31 Mayıs, yaz 1 Haziran – 31 Ağustos
+    static func current(_ d: Date, calendar: Calendar = .current) -> Season? {
+        if Holiday.inSeason(d, calendar: calendar) { return .winter }
+        let c = calendar.dateComponents([.month, .day], from: d)
+        let m = c.month ?? 0, day = c.day ?? 0
+        switch m {
+        case 10 where day >= 20: return .halloween
+        case 11 where day <= 1: return .halloween
+        case 3 where day >= 21: return .spring
+        case 4, 5: return .spring
+        case 6, 7, 8: return .summer
+        default: return nil
+        }
+    }
+
+    var name: String {
+        switch self {
+        case .winter: return "Yılbaşı"
+        case .halloween: return "Cadılar Bayramı"
+        case .spring: return "Bahar"
+        case .summer: return "Yaz"
+        }
+    }
+
+    var hat: HatStyle? {
+        switch self {
+        case .winter: return .santa
+        case .halloween: return .witch
+        case .spring: return .flower
+        case .summer: return nil
+        }
+    }
+}
+
+/// Doğum günü: ay ve günü tutan bir tarih (yılı yaşı belirler)
+enum Birthday {
+    /// Bugün doğum günü mü (ilk yıl sayılmaz: yeni kurulumda hemen parti olmaz)
+    static func isToday(_ birthday: Date, _ d: Date = Date(), calendar: Calendar = .current) -> Bool {
+        let b = calendar.dateComponents([.year, .month, .day], from: birthday)
+        let t = calendar.dateComponents([.year, .month, .day], from: d)
+        guard let by = b.year, let ty = t.year, ty > by else { return false }
+        if b.month == 2 && b.day == 29 {
+            let leap = calendar.range(of: .day, in: .month, for: calendar.date(from: DateComponents(year: ty, month: 2))!)?.count == 29
+            return t.month == 2 && t.day == (leap ? 29 : 28)
+        }
+        return b.month == t.month && b.day == t.day
+    }
+
+    static func age(_ birthday: Date, on d: Date = Date(), calendar: Calendar = .current) -> Int {
+        max(0, calendar.dateComponents([.year], from: calendar.startOfDay(for: birthday), to: calendar.startOfDay(for: d)).year ?? 0)
+    }
+}
+
 enum Holiday {
     static func inSeason(_ d: Date, calendar: Calendar = .current) -> Bool {
         let c = calendar.dateComponents([.month, .day], from: d)

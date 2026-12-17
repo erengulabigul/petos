@@ -19,10 +19,11 @@ final class HolidayTests: XCTestCase {
     }
 
     func testModes() {
-        XCTAssertTrue(HolidayMode.on.active(on: date(7, 1)))
-        XCTAssertFalse(HolidayMode.off.active(on: date(12, 24)))
-        XCTAssertTrue(HolidayMode.auto.active(on: date(12, 24)))
-        XCTAssertFalse(HolidayMode.auto.active(on: date(3, 1)))
+        XCTAssertEqual(HolidayMode.on.season(on: date(7, 1)), .winter)
+        XCTAssertNil(HolidayMode.off.season(on: date(12, 24)))
+        XCTAssertEqual(HolidayMode.auto.season(on: date(12, 24)), .winter)
+        XCTAssertNil(HolidayMode.auto.season(on: date(3, 1)))
+        XCTAssertEqual(HolidayMode.halloween.season(on: date(3, 1)), .halloween)
     }
 }
 
@@ -116,16 +117,16 @@ final class FunTests: XCTestCase {
     }
 
     func testHatImageIsTallerButSameWidthAndBottom() {
-        let plain = Sprites.image(.stand(0)), hat = Sprites.image(.stand(0), hat: true)
+        let plain = Sprites.image(.stand(0)), hat = Sprites.image(.stand(0), look: Look(hat: .santa))
         XCTAssertEqual(plain.size.width, hat.size.width)
         XCTAssertEqual(hat.size.height - plain.size.height, CGFloat(Sprites.hatRows) * Sprites.scale)
         XCTAssertEqual(Sprites.rect(for: hat).minY, Sprites.rect(for: plain).minY, "alt kenar aynı yerde kalmalı")
     }
 
     func testPhotoRenders() {
-        dog.holiday = true
+        dog.look.hat = .santa; dog.season = .winter
         dog.say("Hav!")
-        let img = Photo.render(dog: dog, name: "Karamel", bed: nil, bowl: nil, tree: true)
+        let img = Photo.render(dog: dog, name: "Karamel", bed: nil, bowl: nil, decor: .tree, snow: true)
         XCTAssertEqual(img.size, NSSize(width: Photo.size.width * Photo.zoom, height: Photo.size.height * Photo.zoom))
         XCTAssertEqual(dog.speech, "Hav!", "fotoğraf çekerken balonu geri koymalı")
         XCTAssertNotNil(img.tiffRepresentation)

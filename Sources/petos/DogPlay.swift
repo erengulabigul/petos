@@ -84,6 +84,7 @@ extension Dog {
         goal = nil
         switch t.kind {
         case .ball:
+            diary.add(\.plays)
             t.carried = true
             say(["Buldum!", "Hap!"].randomElement()!, for: 1)
             startBringing()
@@ -92,10 +93,12 @@ extension Dog {
             t.remove()
             state = .snacking; timer = 1.5
         case .bone:
+            diary.add(\.plays)
             t.carried = true
             say(["Kemik!", "Benim kemiğim!"].randomElement()!, for: 1.2)
             startChewing()
         case .rope, .fox:
+            diary.add(\.plays)
             t.carried = true
             carryTime = .random(in: 25...50)
             say(t.kind == .fox ? ["Tilkim!", "Tilki arkadaşım!"].randomElement()! : "Halatım!", for: 1.4)
@@ -259,12 +262,14 @@ extension Dog {
     }
 
     private func finishSnack() {
+        diary.add(\.treats)
         needs.hunger = max(0, hunger - 0.08)
         needs.cheer(0.15)
         lastAttention = clock
         if let t = rewardFor {
             rewardFor = nil
             if learning.reward(t) {
+                diary.add(\.learned)
                 onLearned?()
                 say("Anladım: \(t.title)!", for: 2.4)
             } else {
@@ -286,6 +291,7 @@ extension Dog {
         guard let t = carriedToy, t.kind.tuggable, !cuddling, platformID != nil,
               [.idle, .walking, .sitting, .petted, .lying, .tugging].contains(state) else { return false }
         goal = nil; plan = nil; running = false
+        if state != .tugging { diary.add(\.plays) }
         state = .tugging
         tugSolo = false
         tugUserWon = false

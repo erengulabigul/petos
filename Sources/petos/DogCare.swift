@@ -21,6 +21,7 @@ extension Dog {
 
     func startEating() {
         goal = nil
+        diary.add(\.meals)
         state = .eating
         eatTime = 0
         nextBite = 1.6

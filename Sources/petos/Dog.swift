@@ -76,6 +76,7 @@ enum Goal: Equatable {
     case come            // "Gel" komutu
     case digUp           // gömdüğü kemiği çıkarmaya
     case greet           // sahibi geldi: koşup karşıla
+    case laser           // lazer noktasını kovala
 
     var limit: Double {
         switch self {
@@ -84,6 +85,7 @@ enum Goal: Equatable {
         case .bowl: return 70
         case .bed: return 40
         case .chase: return 14
+        case .laser: return Dog.laserPlayTime
         case .visit, .come, .greet: return 30
         case .digUp: return 50
         }
@@ -91,14 +93,14 @@ enum Goal: Equatable {
     /// Hedef hareket ediyor mu (sık sık yeniden planla)
     var dynamic: Bool {
         switch self {
-        case .fetch, .bringBall, .chase, .visit, .come, .greet: return true
+        case .fetch, .bringBall, .chase, .visit, .come, .greet, .laser: return true
         default: return false
         }
     }
     /// Koşarak mı gider. Ziyarette yarı yarıya: hedef konulurken bir kez seçilir (bkz. Dog.goalRuns).
     func chooseRuns() -> Bool {
         switch self {
-        case .fetch, .bringBall, .chase, .come, .greet: return true
+        case .fetch, .bringBall, .chase, .come, .greet, .laser: return true
         case .visit: return Bool.random()
         default: return false
         }
@@ -232,8 +234,21 @@ final class Dog {
     var pendingDance = false
     /// Karşılarken söyleyeceği söz
     var greeting = "Hoş geldin!"
-    /// Yılbaşı modu: Noel şapkası takar
-    var holiday = false
+    /// Üstündekiler: şapka, boyun aksesuarı, gözlük (uygulama mevsime / dolaba göre ayarlar)
+    var look = Look.plain
+    /// Şu an hangi mevsim süsleri açık (yoksa nil)
+    var season: Season?
+    /// Lazer noktası açık; nokta kaçarken imleçten ne kadar uzakta
+    var laserOn = false
+    var laserOffset = CGVector.zero
+    var laserPounces = 0
+    /// Mola hatırlatırken: gerinip esnedikten sonra yanına gelip söyleyeceği söz
+    var pendingVisit: String?
+    /// Doğum günü dansı: bitince kaç yaşında olduğunu söyler
+    var partyAge: Int?
+    /// Günlük: bugün neler yaptı
+    var diary = Diary()
+    var sleepAccum: Double = 0
     /// "Bekle" komutu: bu zamana kadar yerinden ayrılmaz
     var stayUntil: Double = -1
     /// Ödül: hangi numaraya verildi
@@ -391,6 +406,8 @@ final class Dog {
             if speechTimer <= 0 { speech = nil }
         }
         needs.advance(dt)
+        updateLaser(dt)
+        trackSleep(dt)
         bowlCooldown -= dt
         if carriedToy != nil, !cuddling, state != .tugging { carryTime -= dt }
         updateHearts(dt)

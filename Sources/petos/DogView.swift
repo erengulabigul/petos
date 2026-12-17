@@ -17,7 +17,7 @@ struct RenderKey: Equatable {
     var clip: NSRect?
     var hearts: [Int]
     var zz: Int
-    var hat: Bool
+    var look: Look
     /// dans ederken notalar
     var notes: Int
     var overlay: [NSRect]
@@ -52,7 +52,7 @@ final class DogView: NSView {
                          clip: dog.speech == nil ? nil : screenClip,
                          hearts: dog.hearts.map { Int($0.age * 30) },
                          zz: dog.speech == nil && sleepingZ ? Int(dog.anim * 8) : 0,
-                         hat: dog.holiday,
+                         look: dog.look,
                          notes: dog.state == .dancing ? Int(dog.anim * 10) : 0,
                          overlay: overlay?().map { $0.1 } ?? [])
     }
@@ -74,7 +74,7 @@ final class DogView: NSView {
         guard let dog else { return }
         drawnKey = renderKey()
         NSGraphicsContext.current?.imageInterpolation = .none
-        let img = Sprites.image(dog.frame, carry: dog.carry, hat: dog.holiday)
+        let img = Sprites.image(dog.frame, carry: dog.carry, look: dog.look)
         let c = NSPoint(x: bounds.midX, y: bounds.midY)
 
         // uyurken tilkisine başını yaslar: tilki arkada kalır

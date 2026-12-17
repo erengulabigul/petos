@@ -56,7 +56,14 @@ KULLANIM
 • Müzikle dans: bilgisayardan müzik çalınca dans eder (görüşmedeyken etmez).
 • Fotoğraf: 🐶 menüsü → "📷 Fotoğrafını çek". Resimler › petos klasörüne kaydedilir ve panoya kopyalanır,
   mesaja yapıştırıp gönderebilirsin.
-• Yılbaşı (15 Aralık – 6 Ocak): Noel şapkası takar, yatağın yanında çam ağacı durur, masaüstüne kar yağar.
+• Mevsim süsleri: Yılbaşı (15 Aralık – 6 Ocak) Noel şapkası, çam ağacı, kar · Cadılar Bayramı (20 Ekim – 1 Kasım)
+  cadı şapkası ve kabak · Bahar (21 Mart – 31 Mayıs) çiçekler · Yaz (Haziran – Ağustos) güneş gözlüğü.
+• Doğum günü: o gün parti şapkası takar, yatağın yanında pasta olur, konfeti yağar, özel dansını yapar.
+  Tarih varsayılan olarak kurduğun gün; Ayarlar'dan değiştirebilirsin.
+• Dolap: 🐶 menüsü → 👕 Dolap. Tasma, bandana, papyon (6 renk), yuvarlak gözlük ya da güneş gözlüğü.
+• Lazer noktası: 🐶 menüsü → Oyuncaklar → 🔴 Lazer noktası. Karamel kırmızı noktayı kovalar, üstüne atlar
+  ama hiç yakalayamaz. Yorulunca bırakır; menüden tekrar tıklayınca da kapanır.
+• Günlük: 🐶 menüsü → 📔 Günlük. Bugün neler yaptığınızı ve Karamel'in notunu yazar; önceki günler de orada.
 • Mama: Karamel acıkınca mama kabına gider. Kap boşsa bir kez ister ve yanında bekler.
   Kaba tıklayınca dolar, gelip yer. Dolu bir kap birkaç öğün yeter.
   Kabı da sürükleyip istediğin yere koyabilirsin.
@@ -66,7 +73,8 @@ KULLANIM
 • Gece yorulur ve kendi yatağına gider, sabah gerinip esneyerek kalkar.
 • Uzun süre ilgilenmezsen sıkılır ve yanına gelir. Bildirim gelince havlar.
 • Görüşmedeyken (bir uygulama mikrofonu kullanırken) sessiz kalır.
-• 50 dakika ara vermeden çalışırsan gelip mola vermeni söyler.
+• 50 dakika ara vermeden çalışırsan önce gerinip esner, sonra gelip mola vermeni ister. Mola verip
+  (en az 3 dakika) dönünce sevinir.
 • Gizle / göster: 🐶 menüsünden ya da her yerden Control+Option+H.
 • Tam ekran uygulamalarda görünmez (ayarlardan değiştirilebilir).
 • Birden fazla ekran varsa diğer ekranlara da geçer.
@@ -82,7 +90,8 @@ AYARLAR (🐶 menüsü → Ayarlar…)
 • Mola hatırlatıcısı ve süresi
 • Kısayollar (top at, gizle/göster). Seçtiğin kısayolu başka bir uygulama kullanıyorsa burada uyarı çıkar.
 • Tam ekranda görünmeme, ekran paylaşımında görünmeme
-• Müzikle dans, yılbaşı süsleri (otomatik / açık / kapalı), masaüstüne kar
+• Dolap: boynundaki aksesuar, rengi, gözlük (önizlemeyle)
+• Müzikle dans, mevsim süsleri (takvime göre / belirli bir mevsim / kapalı), yılbaşında kar, doğum günü
 • Yeni sürümleri denetleme (açıkken günde iki kez GitHub'a yeni sürüm var mı diye sorar)
 
 Gereken: macOS 13 (Ventura) veya daha yeni.

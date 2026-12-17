@@ -8,7 +8,7 @@ enum Photo {
 
     /// bed / bowl: Karamel yataktaysa ya da yemek yiyorsa onların ekrandaki yeri (CG) ve görüntüleri
     static func render(dog: Dog, name: String, bed: CGRect? = nil, bowl: (CGRect, NSImage)? = nil,
-                       tree: Bool = false, date: Date = Date()) -> NSImage {
+                       decor: DecorKind? = nil, snow: Bool = false, date: Date = Date()) -> NSImage {
         let W = size.width, H = size.height
         let img = NSImage(size: NSSize(width: W * zoom, height: H * zoom))
         img.lockFocus()
@@ -22,7 +22,7 @@ enum Photo {
         NSColor(srgbRed: 0.99, green: 0.98, blue: 0.95, alpha: 1).setFill()
         NSRect(x: 0, y: 0, width: W, height: H).fill()
         let shot = NSRect(x: 14, y: 54, width: W - 28, height: H - 68)
-        let sky = NSGradient(starting: tree ? NSColor(srgbRed: 0.72, green: 0.82, blue: 0.95, alpha: 1)
+        let sky = NSGradient(starting: snow ? NSColor(srgbRed: 0.72, green: 0.82, blue: 0.95, alpha: 1)
                                             : NSColor(srgbRed: 0.80, green: 0.90, blue: 0.99, alpha: 1),
                              ending: NSColor(srgbRed: 0.98, green: 0.94, blue: 0.86, alpha: 1))
         sky?.draw(in: shot, angle: -90)
@@ -43,8 +43,8 @@ enum Photo {
         NSRect(x: shot.minX, y: shot.minY, width: shot.width, height: groundY - shot.minY).fill()
         NSColor(srgbRed: 0.68, green: 0.57, blue: 0.43, alpha: 1).setFill()
         NSRect(x: shot.minX, y: groundY - 2, width: shot.width, height: 2).fill()
-        if tree {
-            // kar taneleri ve ağaç
+        if snow {
+            // kar taneleri
             NSColor.white.setFill()
             var g = SystemRandomNumberGenerator()
             for _ in 0..<40 {
@@ -52,8 +52,10 @@ enum Photo {
                 let y = CGFloat.random(in: groundY...shot.maxY, using: &g)
                 NSRect(x: (x / 2).rounded() * 2, y: (y / 2).rounded() * 2, width: 2, height: 2).fill()
             }
-            let ts = TreeArt.size
-            TreeArt.frames[0].draw(in: NSRect(x: shot.minX + 12, y: groundY - 4, width: ts.width, height: ts.height))
+        }
+        if let decor {
+            let img = decor.frames[0]
+            img.draw(in: NSRect(x: shot.minX + 12, y: groundY - 4, width: img.size.width, height: img.size.height))
         }
 
         if let bed { BedArt.back.draw(in: localRect(bed)) }

@@ -304,6 +304,10 @@ extension Dog {
         case .digUp:
             guard let b = toy(.bone), b.buried else { return nil }
             return CGPoint(x: b.x, y: b.floorY)
+        case .laser:
+            let c = laserPoint
+            let p = world.platformBelow(c)
+            return CGPoint(x: c.x, y: p?.y ?? world.area(at: c.x).groundY)
         case .bringBall, .chase, .visit, .come, .greet:
             let c = cursor()
             let p = world.platformBelow(c)
@@ -338,6 +342,7 @@ extension Dog {
             case .fetch: stand = t.x - dir * 31
             case .digUp: stand = t.x - dir * 34
             case .bowl: stand = t.x
+            case .laser: stand = t.x - dir * 24
             default: stand = t.x - dir * 50
             }
             let sx = min(max(stand, lo), hi)
@@ -410,6 +415,8 @@ extension Dog {
             startDigging(.unbury)
         case .greet:
             greetArrived()
+        case .laser:
+            pounceLaser()
         case .come:
             facing = cursor().x >= x ? 1 : -1
             goal = nil
@@ -447,6 +454,7 @@ extension Dog {
         case .chase:
             facing = cursor().x >= x ? 1 : -1
             goal = nil
+            diary.add(\.plays)
             needs.cheer(0.1)
             lastAttention = clock
             say(["Hav!", "Yakaladım!", "Hav hav!"].randomElement()!, for: 1.2)
@@ -482,6 +490,8 @@ extension Dog {
             say("Gelemiyorum...", for: 2); onBark?(.whine)
         case .greet:
             say(greeting, for: 2.5); onBark?(.double)
+        case .laser:
+            laserTired()
         case .bowl:
             bowlCooldown = 120
             say("Mamaya ulaşamıyorum...", for: 2); onBark?(.whine)

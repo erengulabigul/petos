@@ -11,7 +11,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     func toy(_ k: ToyKind) -> Toy { toys.first { $0.kind == k }! }
     var toyCtls: [ToyController] = []
     let updater = Updater()
-    let tree = TreeController()
+    let decor = DecorController()
+    let laser = LaserController()
+    let confetti = ConfettiController()
+    let diaryMenu = DiaryMenu()
     let guide = FeatureGuide()
     var guideItem: NSMenuItem!
     let snow = SnowController()
@@ -31,6 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     var callItem: NSMenuItem!, putToBedItem: NSMenuItem!, throwItem: NSMenuItem!, removeToysItem: NSMenuItem!
     var fullItem: NSMenuItem!, moodItem: NSMenuItem!, mealItem: NSMenuItem!, trickItem: NSMenuItem!
     var treatItem: NSMenuItem!, updateItem: NSMenuItem!
+    var birthdayItem: NSMenuItem!, diaryItem: NSMenuItem!, wardrobeItem: NSMenuItem!, laserItem: NSMenuItem!
     var bedMenuItem: NSMenuItem!, bowlMenuItem: NSMenuItem!
     var hideItem: NSMenuItem!, breakMenuItem: NSMenuItem!, loginMenuItem: NSMenuItem!, soundMenuItem: NSMenuItem!
 
@@ -53,6 +57,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     var lastNotification = false
     var activeSince = CACurrentMediaTime()
     var lastReminder = -Double.infinity
+    /// Mola hatırlatıldı (ne zaman), kaç kez; hatırlatmadan sonra en az 3 dakika ara verdi mi
+    var breakAskedAt: Double?
+    var breakNth = 0
+    var tookBreak = false
+    /// Menüden "dene": bu zamana kadar doğum günü süsleri
+    var birthdayDemoUntil = 0.0
 
     // hoş geldin: ne zamandan beri yok, ekran kilitli mi
     var awaySince: Date?
@@ -71,6 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     func applicationDidFinishLaunching(_ notification: Notification) {
         dog.needs = Needs.load(from: .standard)
         dog.learning = Learning.load(from: .standard)
+        dog.diary = Diary.load(from: .standard)
         dog.onLearned = { [weak self] in self.map { $0.dog.learning.save(to: .standard) } }
         world.refresh()
         dog.spawn()
@@ -178,6 +189,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         dnc.addObserver(forName: Notification.Name("com.petos.debug.settings"), object: nil, queue: .main) { [weak self] _ in
             self?.openSettings()
         }
+        dnc.addObserver(forName: Notification.Name("com.petos.debug.laser"), object: nil, queue: .main) { [weak self] _ in
+            self?.toggleLaser()
+        }
+        dnc.addObserver(forName: Notification.Name("com.petos.debug.birthday"), object: nil, queue: .main) { [weak self] _ in
+            self?.birthdayDemo()
+        }
+        dnc.addObserver(forName: Notification.Name("com.petos.debug.breakReminder"), object: nil, queue: .main) { [weak self] _ in
+            guard let self else { return }
+            breakAskedAt = CACurrentMediaTime()
+            dog.remindBreak(nth: breakNth)
+            breakNth += 1
+        }
+        dnc.addObserver(forName: Notification.Name("com.petos.debug.breakDone"), object: nil, queue: .main) { [weak self] _ in
+            self?.dog.welcome(away: 300, afterBreak: true)
+        }
         #endif
 
         startTimer(hz: 60)
@@ -201,6 +227,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         if hidden { dog.needs.catchUp(elapsed: CACurrentMediaTime() - hiddenAt) }
         dog.needs.save(to: .standard)
         dog.learning.save(to: .standard)
+        dog.diary.save(to: .standard)
     }
 
     // MARK: - Menü
@@ -220,8 +247,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         moodItem = menu.addItem(withTitle: "", action: nil, keyEquivalent: "")
         mealItem = menu.addItem(withTitle: "", action: nil, keyEquivalent: "")
         trickItem = menu.addItem(withTitle: "", action: nil, keyEquivalent: "")
+        birthdayItem = menu.addItem(withTitle: "", action: nil, keyEquivalent: "")
+        birthdayItem.isHidden = true
         menu.addItem(.separator())
         guideItem = menu.addItem(withTitle: "✨ Neler yapabilir?", action: nil, keyEquivalent: "")
+        diaryItem = menu.addItem(withTitle: "📔 Günlük", action: nil, keyEquivalent: "")
         menu.addItem(.separator())
         updateItem = item("", #selector(installUpdate))
         updateItem.isHidden = true
@@ -230,6 +260,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         _ = item("Mamayı doldur", #selector(fillBowl))
         _ = item("📷 Fotoğrafını çek", #selector(takePhoto))
         treatItem = item("Ödül ver", #selector(giveTreatFromMenu))
+        wardrobeItem = menu.addItem(withTitle: "👕 Dolap", action: nil, keyEquivalent: "")
 
         let commands = NSMenu()
         for (i, c) in Command.allCases.enumerated() {
@@ -247,6 +278,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             ti.representedObject = k.rawValue
             if k == .ball { throwItem = ti }
         }
+        laserItem = toyMenu.addItem(withTitle: "🔴 Lazer noktası", action: #selector(toggleLaser), keyEquivalent: "")
+        laserItem.target = self
         toyMenu.addItem(.separator())
         removeToysItem = toyMenu.addItem(withTitle: "Oyuncakları topla", action: #selector(removeToys), keyEquivalent: "")
         removeToysItem.target = self
@@ -291,6 +324,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         loginMenuItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
         updateStatusLines()
         guideItem.submenu = guide.menu(guideSections())
+        diaryItem.submenu = diaryMenu.menu(dog.diary, name: name)
+        wardrobeItem.submenu = wardrobeMenu()
+        laserItem.state = dog.laserOn ? .on : .off
         if let r = updater.available {
             updateItem.isHidden = false
             updateItem.title = updater.installing ? "⬇️ Yeni sürüm \(r.version) indiriliyor…" : "⬆️ Yeni sürüm \(r.version) — Yükle"
@@ -314,7 +350,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         barks.volume = Float(prefs.volume)
         if !prefs.muteDuringCalls { barks.quiet = false }
         if !prefs.danceToMusic { musicStreak = 0; dog.musicChanged(false) }
-        applyHoliday()
+        applyLook()
         updateShortcuts()
         applyWindowBehavior()
         updateMenu()
@@ -348,7 +384,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         var behavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         if !prefs.hideInFullScreen { behavior.insert(.fullScreenAuxiliary) }
         let sharing: NSWindow.SharingType = prefs.hideFromCapture ? .none : .readOnly
-        for p in [panel, bed.panel, bowl.panel, tree.panel] as [NSWindow] + toyCtls.map(\.panel) {
+        for p in [panel, bed.panel, bowl.panel, decor.panel] as [NSWindow] + toyCtls.map(\.panel) {
             if p.collectionBehavior != behavior { p.collectionBehavior = behavior }
             if p.sharingType != sharing { p.sharingType = sharing }
         }
@@ -372,7 +408,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     @objc func toggleBed() {
         bed.visible.toggle()
         if !bed.visible, dog.state == .inBed { dog.leaveBed(); dog.fall() }
-        applyHoliday()
+        applyLook()
         updateMenu()
     }
 
@@ -491,6 +527,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         } else {
             mealItem.title = "🕐 Son mama: henüz yok"
         }
+        if Birthday.isToday(prefs.birthday) {
+            birthdayItem.title = "🎂 Bugün doğum günü! (\(Birthday.age(prefs.birthday)) yaşında)"
+            birthdayItem.isHidden = false
+        } else {
+            birthdayItem.isHidden = true
+        }
         if let (t, level) = dog.learning.favorite {
             trickItem.title = "⭐ En sevdiği numara: \(t.title) (\(level)/\(Learning.maxLevel))"
             trickItem.isHidden = false
@@ -546,6 +588,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         guard a.runModal() == .alertFirstButtonReturn else { return }
         dog.needs.save(to: .standard)
         dog.learning.save(to: .standard)
+        dog.diary.save(to: .standard)
         updater.install(r) { [weak self] err in
             if let err { self?.alert("Güncelleme kurulamadı", err) }
         }
@@ -571,8 +614,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         bed.suppressed = h
         bowl.suppressed = h
         for c in toyCtls { c.suppressed = h }
-        applyHoliday()
+        if h, dog.laserOn { dog.stopLaser() }
+        applyLook()
         if h {
+            laser.hide()
             hiddenAt = now
             panel.orderOut(nil)
             for c in toyCtls { c.sync() }
@@ -609,6 +654,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     @objc func willSleep() {
         dog.needs.save(to: .standard)
+        dog.diary.save(to: .standard)
         sleptAt = Date()
         if awaySince == nil { awaySince = Date() }
     }
@@ -652,7 +698,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         awaySince = nil
         let away = Date().timeIntervalSince(since)
         guard away >= 60, !hidden else { return }
-        dog.welcome(away: away, newYear: dog.holiday && Holiday.isNewYearsDay(Date()))
+        let afterBreak = breakAskedAt != nil && (tookBreak || away >= 180)
+        if afterBreak { breakAskedAt = nil; breakNth = 0; tookBreak = false }
+        dog.welcome(away: away, newYear: dog.season == .winter && Holiday.isNewYearsDay(Date()), afterBreak: afterBreak)
     }
 
     // MARK: - Özellik rehberi
@@ -700,6 +748,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
                 F(emoji: "🦊", title: "Tilki",
                   text: "Ağzında taşır, ona sarılıp yatar,\ngece tilkisini yatağına götürür. Çekiştirilebilir.",
                   action: show { [unowned self] in throwToy(.fox) }),
+                F(emoji: "🔴", title: "Lazer noktası",
+                  text: "Kırmızı noktayı kovalar, üstüne atlar —\nama asla yakalayamaz! Oyuncaklar menüsünden aç / kapat.",
+                  action: { [unowned self] in toggleLaser() }),
                 F(emoji: "🎵", title: "Müzikle dans",
                   text: "Bilgisayardan müzik çalınca dans eder.\nGörüşmedeyken etmez.",
                   action: show { [unowned self] in dog.demoDance() }),
@@ -722,17 +773,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
                 F(emoji: "👋", title: "Hoş geldin",
                   text: "Ekran kilidini açınca ya da uzun aradan sonra\nkoşup seni karşılar.",
                   action: show { [unowned self] in dog.welcome(away: 20 * 60) }),
-                F(emoji: "☕", title: "Mola ve bildirimler",
-                  text: "Uzun süre ara vermeden çalışınca mola hatırlatır.\nBildirim gelince havlar, görüşmede susar.",
+                F(emoji: "☕", title: "Mola arkadaşı",
+                  text: "Uzun süre ara vermeden çalışınca gerinir, esner, mola ister.\nMola verip dönünce sevinir. Süresi Ayarlar'da.",
                   action: show { [unowned self] in dog.remindBreak() }),
+                F(emoji: "🔔", title: "Bildirimler ve görüşmeler",
+                  text: "Bildirim gelince havlar,\nmikrofon kullanılırken (görüşmede) susar.",
+                  action: say("Bildirim gelince haber veririm!"), tryIt: false),
             ]),
             .init(title: "Diğer", features: [
                 F(emoji: "📷", title: "Fotoğraf",
                   text: "\(Turkish.genitive(name)) o anki hâlini kaydeder (Resimler › petos)\nve panoya kopyalar: mesaja yapıştırabilirsin.",
                   action: { [unowned self] in takePhoto() }),
-                F(emoji: "🎄", title: "Yılbaşı",
-                  text: "15 Aralık – 6 Ocak: Noel şapkası, çam ağacı, kar.\nAyarlar'dan açıp kapatabilirsin.",
+                F(emoji: "📔", title: "Günlük",
+                  text: "Gün içinde neler yaptığınızı yazar: oyun, mama, uyku, mola…\n🐶 menüsü → Günlük. Son iki hafta saklanır.",
+                  action: show { [unowned self] in
+                      dog.say(Diary.note(dog.diary.log(), hour: Calendar.current.component(.hour, from: Date())), for: 4)
+                      dog.onBark?(.small)
+                  }),
+                F(emoji: "👕", title: "Dolap",
+                  text: "Tasma, bandana, papyon ve gözlük tak; rengini seç.\n🐶 menüsü → Dolap. Fotoğraflarda da görünür.",
+                  action: { [unowned self] in openSettings() }),
+                F(emoji: "🎃", title: "Mevsim süsleri",
+                  text: "Yılbaşı: şapka, ağaç, kar · Cadılar Bayramı: cadı şapkası, kabak\nBahar: çiçekler · Yaz: güneş gözlüğü. Ayarlar'dan seçilir.",
                   action: { [unowned self] in openSettings() }, tryIt: false),
+                F(emoji: "🎂", title: "Doğum günü",
+                  text: "Doğum gününde parti şapkası, pasta, konfeti ve özel dans!\nTarihi Ayarlar'dan değiştirebilirsin.",
+                  action: { [unowned self] in birthdayDemo() }),
                 F(emoji: "🙈", title: "Gizle / göster",
                   text: "🐶 menüsünden \(acc) gizleyebilirsin.\(hideKey)\nTam ekran uygulamalarda kendiliğinden gizlenir.",
                   action: say("Gizlenirsem 🐶 menüsünden geri çağır!"), tryIt: false),
@@ -743,14 +809,126 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         ]
     }
 
-    // MARK: - Yılbaşı
+    // MARK: - Mevsim süsleri, dolap, doğum günü
 
-    private func applyHoliday() {
-        let on = prefs.holidayMode.active()
-        dog.holiday = on
-        tree.setShown(on && bed.visible && !hidden)
-        if tree.shown { tree.place(nextTo: bed.panel.frame) }
-        snow.setShown(on && prefs.snow && !hidden)
+    var isBirthday: Bool { Birthday.isToday(prefs.birthday) || CACurrentMediaTime() < birthdayDemoUntil }
+
+    /// Karamel'in üstündekiler ve yatağın yanındaki süs: mevsime, doğum gününe ve dolaba göre
+    private func applyLook() {
+        let season = prefs.holidayMode.season()
+        let party = isBirthday
+        dog.season = season
+        var look = Look(neck: prefs.neckItem, color: prefs.wearColor, eyes: prefs.eyewear)
+        look.hat = party ? .party : season?.hat
+        if look.eyes == .none, season == .summer { look.eyes = .sun }   // yazın güneş gözlüğü
+        dog.look = look
+        var kind: DecorKind?
+        switch season {
+        case .winter: kind = .tree
+        case .halloween: kind = .pumpkin
+        case .spring: kind = .flowers
+        case .summer, nil: kind = nil
+        }
+        if party { kind = .cake }
+        decor.show(bed.visible && !hidden ? kind : nil)
+        if decor.shown { decor.place(nextTo: bed.panel.frame) }
+        snow.setShown(season == .winter && prefs.snow && !hidden)
+    }
+
+    /// Karamel'in bulunduğu ekran
+    private func dogScreen() -> NSScreen? {
+        let c = dog.center
+        let p = NSPoint(x: c.x, y: world.primaryHeight - c.y)
+        return NSScreen.screens.first { $0.frame.contains(p) } ?? NSScreen.main
+    }
+
+    /// Konfeti, özel dans, yaşını söyler
+    private func celebrateBirthday() {
+        setHidden(false)
+        applyLook()
+        if let s = dogScreen() { confetti.burst(on: s) }
+        dog.celebrateBirthday(age: Birthday.age(prefs.birthday))
+        barks.play(.double)
+    }
+
+    /// Menüden "dene": bir buçuk dakikalığına doğum günü
+    @objc func birthdayDemo() {
+        birthdayDemoUntil = CACurrentMediaTime() + 90
+        celebrateBirthday()
+    }
+
+    /// Yılda bir kez, doğum günü sabahı (ilk fırsatta) kutlar
+    private func checkBirthday(idle: Double) {
+        guard Birthday.isToday(prefs.birthday), !hidden, idle < 30, !dog.isNight, dog.goal == nil,
+              [.idle, .walking, .sitting, .petted, .sleeping, .inBed, .lying].contains(dog.state) else { return }
+        let year = Calendar.current.component(.year, from: Date())
+        guard UserDefaults.standard.integer(forKey: "birthdayCelebrated") != year else { return }
+        UserDefaults.standard.set(year, forKey: "birthdayCelebrated")
+        celebrateBirthday()
+    }
+
+    private func wardrobeMenu() -> NSMenu {
+        let m = NSMenu()
+        m.autoenablesItems = false
+        func header(_ t: String) {
+            let h = m.addItem(withTitle: t, action: nil, keyEquivalent: "")
+            h.isEnabled = false
+        }
+        func choice(_ title: String, on: Bool, _ sel: Selector, _ tag: Int) {
+            let i = m.addItem(withTitle: title, action: sel, keyEquivalent: "")
+            i.target = self
+            i.tag = tag
+            i.state = on ? .on : .off
+            i.indentationLevel = 1
+        }
+        header("Boynunda")
+        for (i, n) in NeckItem.allCases.enumerated() { choice(n.label, on: prefs.neckItem == n, #selector(setNeck(_:)), i) }
+        header("Rengi")
+        for (i, c) in WearColor.allCases.enumerated() {
+            choice("\(c.swatch) \(c.label)", on: prefs.wearColor == c, #selector(setWearColor(_:)), i)
+        }
+        header("Gözlük")
+        for (i, e) in Eyewear.allCases.enumerated() { choice(e.label, on: prefs.eyewear == e, #selector(setEyewear(_:)), i) }
+        m.addItem(.separator())
+        let s = m.addItem(withTitle: "Önizlemeyle seç…", action: #selector(openSettings), keyEquivalent: "")
+        s.target = self
+        return m
+    }
+
+    @objc func setNeck(_ sender: NSMenuItem) {
+        guard NeckItem.allCases.indices.contains(sender.tag) else { return }
+        prefs.neckItem = NeckItem.allCases[sender.tag]
+        admireLook()
+    }
+
+    @objc func setWearColor(_ sender: NSMenuItem) {
+        guard WearColor.allCases.indices.contains(sender.tag) else { return }
+        prefs.wearColor = WearColor.allCases[sender.tag]
+        if prefs.neckItem == .none { prefs.neckItem = .collar }
+        admireLook()
+    }
+
+    @objc func setEyewear(_ sender: NSMenuItem) {
+        guard Eyewear.allCases.indices.contains(sender.tag) else { return }
+        prefs.eyewear = Eyewear.allCases[sender.tag]
+        admireLook()
+    }
+
+    /// Yeni aksesuarı beğenir
+    private func admireLook() {
+        setHidden(false)
+        guard dog.state != .held else { return }
+        let none = prefs.neckItem == .none && prefs.eyewear == .none
+        dog.say(none ? "Böyle de yakışıklıyım!" : ["Yakıştı mı?", "Çok şık oldum!", "Bayıldım! 🐶"].randomElement()!, for: 2)
+        dog.onBark?(.small)
+    }
+
+    // MARK: - Lazer
+
+    @objc func toggleLaser() {
+        setHidden(false)
+        if dog.laserOn { dog.stopLaser() } else { dog.startLaser() }
+        updateMenu()
     }
 
     // MARK: - Fotoğraf
@@ -761,9 +939,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let bedR = dog.state == .inBed && bed.visible ? bed.rectCG(primaryHeight: ph) : nil
         let bowlR = dog.state == .eating && bowl.visible
             ? (bowl.rectCG(primaryHeight: ph), BowlArt.images[min(3, max(0, bowl.food))]) : nil
-        let img = Photo.render(dog: dog, name: prefs.dogName, bed: bedR, bowl: bowlR, tree: dog.holiday)
+        let img = Photo.render(dog: dog, name: prefs.dogName, bed: bedR, bowl: bowlR, decor: decor.kind, snow: snow.shown)
         do {
             let url = try Photo.save(img, name: prefs.dogName)
+            dog.diary.add(\.photos)
             NSWorkspace.shared.activateFileViewerSelecting([url])
             dog.say(["Peynir! 📸", "Güzel çıktım mı? 📸"].randomElement()!, for: 2.4)
             dog.onBark?(.small)
@@ -816,10 +995,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let mic = SystemWatch.microphoneInUse()
         barks.quiet = prefs.muteDuringCalls && mic
         autoCheckForUpdates(now)
-        applyHoliday()   // gün değişince süsler kendiliğinden gelir / gider
+        applyLook()   // gün değişince süsler kendiliğinden gelir / gider
+        checkBirthday(idle: idle)
 
-        // uzun süre dokunulmadıysa (kilitlemeden) dönüşte de karşılar
-        if lastIdle > 10 * 60, idle < 5, awaySince == nil, !screenLocked {
+        // mola: hatırlatmadan sonra en az 3 dakika ara verdiyse dönünce sevinir
+        if let asked = breakAskedAt {
+            if idle >= 180 { tookBreak = true }
+            if !tookBreak, now - asked > 3600 { breakAskedAt = nil; breakNth = 0 }
+        }
+        if tookBreak, idle < 5, awaySince == nil, !screenLocked {
+            tookBreak = false
+            breakAskedAt = nil
+            breakNth = 0
+            dog.welcome(away: lastIdle, afterBreak: true)
+        } else if lastIdle > 10 * 60, idle < 5, awaySince == nil, !screenLocked {
+            // uzun süre dokunulmadıysa (kilitlemeden) dönüşte de karşılar
             dog.welcome(away: lastIdle)
         }
         lastIdle = idle
@@ -835,9 +1025,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         if musicOn != dog.musicOn { dog.musicChanged(musicOn) }
 
         guard prefs.breakReminders else { return }
-        if now - activeSince > Double(prefs.breakMinutes) * 60, now - lastReminder > 15 * 60 {
+        if now - activeSince > Double(prefs.breakMinutes) * 60, now - lastReminder > 15 * 60, !hidden {
             lastReminder = now
-            dog.remindBreak()
+            if breakAskedAt == nil { breakAskedAt = now }
+            dog.remindBreak(nth: breakNth)
+            breakNth += 1
         }
     }
 
@@ -883,13 +1075,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         slowClock += dt
         if slowClock >= 5 { slowClock = 0; slowChecks(now) }
         saveClock += dt
-        if saveClock >= 30 { saveClock = 0; dog.needs.save(to: .standard) }
+        if saveClock >= 30 { saveClock = 0; dog.needs.save(to: .standard); dog.diary.save(to: .standard) }
 
         dog.trackMouse(mouse, buttons: buttons, dt: dt)
         for t in toys { t.update(dt) }
         dog.update(dt)
         for c in toyCtls { c.sync() }
-        if tree.shown { tree.place(nextTo: bed.panel.frame) }
+        if decor.shown { decor.place(nextTo: bed.panel.frame) }
+        if dog.laserOn {
+            let lp = dog.laserPoint
+            laser.show(at: NSPoint(x: lp.x, y: world.primaryHeight - lp.y))
+        } else {
+            laser.hide()
+        }
 
         let c = dog.center
         func half(_ v: CGFloat) -> CGFloat { (v * 2).rounded() / 2 }

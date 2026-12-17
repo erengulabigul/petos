@@ -117,7 +117,7 @@ final class PreviewTests: XCTestCase {
         NSRect(origin: .zero, size: out.size).fill()
         NSGraphicsContext.current?.imageInterpolation = .none
         for (i, f) in frames.enumerated() {
-            let img = Sprites.image(f, hat: true)
+            let img = Sprites.image(f, look: Look(hat: .santa))
             let o = NSPoint(x: CGFloat(i % cols) * cw + 10, y: out.size.height - CGFloat(i / cols + 1) * ch + 10)
             NSColor(white: 0.85, alpha: 1).setFill()
             NSRect(x: o.x, y: o.y, width: img.size.width * z, height: img.size.height * z).frame()
@@ -126,6 +126,78 @@ final class PreviewTests: XCTestCase {
         out.unlockFocus()
         let png = NSBitmapImageRep(data: out.tiffRepresentation!)!.representation(using: .png, properties: [:])!
         try png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("hats.png"))
+    }
+
+    /// Dolap ve mevsim şapkaları: her satır bir görünüm, her sütun bir kare
+    func testRenderWardrobe() throws {
+        guard let dir = ProcessInfo.processInfo.environment["PETOS_PREVIEW_DIR"] else {
+            throw XCTSkip("önizleme istenmedi")
+        }
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        let looks: [Look] = [
+            Look(neck: .collar, color: .red), Look(neck: .bandana, color: .blue), Look(neck: .bowtie, color: .purple),
+            Look(eyes: .round), Look(eyes: .sun), Look(hat: .witch), Look(hat: .party), Look(hat: .flower),
+            Look(hat: .party, neck: .bandana, color: .green, eyes: .sun),
+        ]
+        let frames: [Frame] = [.stand(0), .walk(2), .run(3), .sit(0), .happy(1), .sleep(0), .lie(0), .eat(0), .jump, .stretch]
+        let z: CGFloat = 2
+        let cw = Sprites.imageSize.width * z + 10, ch = (Sprites.imageSize.height + CGFloat(Sprites.hatRows) * Sprites.scale) * z + 10
+        let out = NSImage(size: NSSize(width: cw * CGFloat(frames.count), height: ch * CGFloat(looks.count)))
+        out.lockFocus()
+        NSColor(srgbRed: 0.93, green: 0.95, blue: 0.97, alpha: 1).setFill()
+        NSRect(origin: .zero, size: out.size).fill()
+        NSGraphicsContext.current?.imageInterpolation = .none
+        for (j, look) in looks.enumerated() {
+            for (i, f) in frames.enumerated() {
+                let img = Sprites.image(f, look: look)
+                let o = NSPoint(x: CGFloat(i) * cw + 5, y: out.size.height - CGFloat(j + 1) * ch + 5)
+                let r = Sprites.rect(for: img, centeredAt: NSPoint(x: o.x + cw / 2 - 5, y: o.y + Sprites.imageSize.height * z / 2))
+                img.draw(in: NSRect(x: o.x + (r.minX - o.x), y: r.minY, width: img.size.width * z, height: img.size.height * z))
+            }
+        }
+        out.unlockFocus()
+        let png = NSBitmapImageRep(data: out.tiffRepresentation!)!.representation(using: .png, properties: [:])!
+        try png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("wardrobe.png"))
+    }
+
+    /// Yatak yanı süsleri (iki kare) ve doğum günü fotoğrafı
+    func testRenderDecor() throws {
+        guard let dir = ProcessInfo.processInfo.environment["PETOS_PREVIEW_DIR"] else {
+            throw XCTSkip("önizleme istenmedi")
+        }
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        let kinds: [DecorKind] = [.tree, .pumpkin, .flowers, .cake]
+        let z: CGFloat = 4
+        let out = NSImage(size: NSSize(width: 8 * 130 * z / 2, height: 100 * z / 2 + 20))
+        out.lockFocus()
+        NSColor(srgbRed: 0.93, green: 0.95, blue: 0.97, alpha: 1).setFill()
+        NSRect(origin: .zero, size: out.size).fill()
+        NSGraphicsContext.current?.imageInterpolation = .none
+        var x: CGFloat = 10
+        for k in kinds {
+            for f in k.frames {
+                f.draw(in: NSRect(x: x, y: 10, width: f.size.width * z / 2, height: f.size.height * z / 2))
+                x += f.size.width * z / 2 + 16
+            }
+            x += 30
+        }
+        out.unlockFocus()
+        func png(_ img: NSImage, _ name: String) throws {
+            let data = NSBitmapImageRep(data: img.tiffRepresentation!)!.representation(using: .png, properties: [:])!
+            try data.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name))
+        }
+        try png(out, "decor.png")
+
+        let world = World()
+        world.load(screens: [WorldTests.screen], windows: [], primaryHeight: 900)
+        let d = Dog(world: world)
+        d.look = Look(hat: .party, neck: .bowtie, color: .blue)
+        d.x = 400; d.y = 860
+        d.state = .sitting
+        try png(Photo.render(dog: d, name: "Karamel", decor: .cake), "photo-birthday.png")
+        d.look = Look(hat: .witch, neck: .bandana, color: .purple)
+        d.state = .idle
+        try png(Photo.render(dog: d, name: "Karamel", decor: .pumpkin), "photo-halloween.png")
     }
 
     /// Fotoğraf kartı, çam ağacı, dans kareleri ve menü rehberinin bir benzeri
@@ -144,14 +216,14 @@ final class PreviewTests: XCTestCase {
         // fotoğraf: yılbaşında yatakta tilkisiyle
         let d = Dog(world: world)
         d.toys = ToyKind.allCases.map { Toy($0, world: world) }
-        d.holiday = true
+        d.look.hat = .santa; d.season = .winter
         let bed = CGRect(x: 400, y: 804, width: BedArt.size.width, height: BedArt.size.height)
         d.bedRect = { bed }
         d.toy(.fox)?.exists = true; d.toy(.fox)?.carried = true
         d.enterBed(auto: false)
         d.bedMode = .lie
         d.x = bed.midX + 4; d.y = bed.minY + BedArt.surfaceY
-        try png(Photo.render(dog: d, name: "Karamel", bed: bed, tree: true), "photo.png")
+        try png(Photo.render(dog: d, name: "Karamel", bed: bed, decor: .tree, snow: true), "photo.png")
 
         // dans kareleri + ağaç
         let cell = NSSize(width: 200, height: 150), z: CGFloat = 2
@@ -162,7 +234,7 @@ final class PreviewTests: XCTestCase {
         NSGraphicsContext.current?.imageInterpolation = .none
         for (i, t) in [0.3, 1.25, 2.0, 3.1].enumerated() {
             let dog = Dog(world: world)
-            dog.holiday = true
+            dog.look.hat = .santa; dog.season = .winter
             dog.x = 400; dog.y = 860
             dog.platformID = world.area(at: 400).groundID
             dog.startDance(demo: true)
