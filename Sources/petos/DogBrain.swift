@@ -37,6 +37,11 @@ extension Dog {
             setGoal(.bed)
             return
         }
+        // müzik çalıyorsa ara sıra dans eder
+        if musicOn, clock - lastDanceEnd > 150, carriedToy == nil || !cuddling, Double.random(in: 0..<1) < 0.4 {
+            startDance()
+            return
+        }
         // gömdüğü kemiği hatırladı
         if clock > digUpAt, let bone = toy(.bone), bone.buried, Double.random(in: 0..<1) < 0.5 {
             say(["Kemiğim!", "Bir şey gömmüştüm..."].randomElement()!)
@@ -280,7 +285,7 @@ extension Dog {
         leapTarget = nil
         if case .bowl = g, let r = bowlRect?() { goalSide = x < r.midX ? -1 : 1 }
         switch state {
-        case .idle, .sitting, .sleeping, .petted, .trick, .walking, .lying:
+        case .idle, .sitting, .sleeping, .petted, .trick, .walking, .lying, .dancing:
             cuddling = false
             plan = nil
             state = .idle
@@ -299,7 +304,7 @@ extension Dog {
         case .digUp:
             guard let b = toy(.bone), b.buried else { return nil }
             return CGPoint(x: b.x, y: b.floorY)
-        case .bringBall, .chase, .visit, .come:
+        case .bringBall, .chase, .visit, .come, .greet:
             let c = cursor()
             let p = world.platformBelow(c)
             return CGPoint(x: c.x, y: p?.y ?? world.area(at: c.x).groundY)
@@ -403,6 +408,8 @@ extension Dog {
             facing = t.x >= x ? 1 : -1
             goal = nil
             startDigging(.unbury)
+        case .greet:
+            greetArrived()
         case .come:
             facing = cursor().x >= x ? 1 : -1
             goal = nil
@@ -473,6 +480,8 @@ extension Dog {
             digUpAt = clock + .random(in: 600...1200)
         case .come:
             say("Gelemiyorum...", for: 2); onBark?(.whine)
+        case .greet:
+            say(greeting, for: 2.5); onBark?(.double)
         case .bowl:
             bowlCooldown = 120
             say("Mamaya ulaşamıyorum...", for: 2); onBark?(.whine)

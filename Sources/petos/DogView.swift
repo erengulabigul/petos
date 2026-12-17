@@ -17,6 +17,9 @@ struct RenderKey: Equatable {
     var clip: NSRect?
     var hearts: [Int]
     var zz: Int
+    var hat: Bool
+    /// dans ederken notalar
+    var notes: Int
     var overlay: [NSRect]
 }
 
@@ -49,6 +52,8 @@ final class DogView: NSView {
                          clip: dog.speech == nil ? nil : screenClip,
                          hearts: dog.hearts.map { Int($0.age * 30) },
                          zz: dog.speech == nil && sleepingZ ? Int(dog.anim * 8) : 0,
+                         hat: dog.holiday,
+                         notes: dog.state == .dancing ? Int(dog.anim * 10) : 0,
                          overlay: overlay?().map { $0.1 } ?? [])
     }
 
@@ -69,7 +74,7 @@ final class DogView: NSView {
         guard let dog else { return }
         drawnKey = renderKey()
         NSGraphicsContext.current?.imageInterpolation = .none
-        let img = Sprites.image(dog.frame, carry: dog.carry)
+        let img = Sprites.image(dog.frame, carry: dog.carry, hat: dog.holiday)
         let c = NSPoint(x: bounds.midX, y: bounds.midY)
 
         // uyurken tilkisine başını yaslar: tilki arkada kalır
@@ -94,8 +99,7 @@ final class DogView: NSView {
             t.scaleX(by: -1, yBy: 1)
         }
         t.concat()
-        img.draw(in: NSRect(x: -img.size.width / 2, y: -img.size.height / 2,
-                            width: img.size.width, height: img.size.height))
+        img.draw(in: Sprites.rect(for: img))
         NSGraphicsContext.restoreGraphicsState()
 
         if !toyBehind { drawToy(dog) }
@@ -109,6 +113,7 @@ final class DogView: NSView {
         }
 
         let top = c.y + dog.bodyH / 2
+        if dog.state == .dancing { drawNotes(dog, center: c) }
         if let text = dog.speech {
             drawBubble(text, bottom: top + 4, centerX: c.x, side: c.x + dog.bodyW / 2 + 4, otherSide: c.x - dog.bodyW / 2 - 4)
         } else if sleepingZ {
@@ -144,6 +149,17 @@ final class DogView: NSView {
         tr.concat()
         img.draw(in: NSRect(x: -r.width / 2, y: -r.height / 2, width: r.width, height: r.height))
         NSGraphicsContext.restoreGraphicsState()
+    }
+
+    /// Dans ederken başın üstünden yükselen notalar
+    private func drawNotes(_ dog: Dog, center c: NSPoint) {
+        for i in 0..<2 {
+            let ph = CGFloat((dog.anim / 1.6 + Double(i) * 0.5).truncatingRemainder(dividingBy: 1))
+            let side: CGFloat = i == 0 ? 1 : -1
+            let x = c.x + side * (18 + ph * 10) + dog.facing * 10
+            let y = c.y + 22 + ph * 34
+            drawText(i == 0 ? "♪" : "♫", at: NSPoint(x: x, y: y), size: 13 + (1 - ph) * 2)
+        }
     }
 
     /// Kazarken ön patilerin arasından geriye toprak sıçrar

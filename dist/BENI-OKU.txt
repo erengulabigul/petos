@@ -31,6 +31,7 @@ DMG İLE KURULUM (eski sürüm varsa: önce 🐶 menüsünden Çıkış yap, son
   • Sonra petos'u normal şekilde aç.
 
 KULLANIM
+• Hepsini menüden okuyabilirsin: 🐶 menüsü → ✨ Neler yapabilir? Bir özelliğe tıklayınca Karamel gösterir.
 • Karamel pencerelerin üstünde gezer, zıplar, tırmanır, koşar.
 • Tıkla: havlar, adını söyler, bir şeyler ister.
 • Tutup sürükle: kucağına alırsın, bırakınca düşer (fırlatabilirsin de).
@@ -51,6 +52,11 @@ KULLANIM
 • Ödül ver: Karamel bir numara yaptıktan hemen sonra (10 saniye içinde) ödül verirsen o numarayı
   öğrenir ve daha sık yapar. Menünün üstünde en iyi öğrendiği numara görünür.
 • Pencerenin üstündeyken bazen kenarından sarkar. Üstünde durduğu pencere kapanınca ürküp zıplar.
+• Hoş geldin: ekran kilidini açınca ya da uzun bir aradan sonra koşup seni karşılar.
+• Müzikle dans: bilgisayardan müzik çalınca dans eder (görüşmedeyken etmez).
+• Fotoğraf: 🐶 menüsü → "📷 Fotoğrafını çek". Resimler › petos klasörüne kaydedilir ve panoya kopyalanır,
+  mesaja yapıştırıp gönderebilirsin.
+• Yılbaşı (15 Aralık – 6 Ocak): Noel şapkası takar, yatağın yanında çam ağacı durur, masaüstüne kar yağar.
 • Mama: Karamel acıkınca mama kabına gider. Kap boşsa bir kez ister ve yanında bekler.
   Kaba tıklayınca dolar, gelip yer. Dolu bir kap birkaç öğün yeter.
   Kabı da sürükleyip istediğin yere koyabilirsin.
@@ -76,6 +82,7 @@ AYARLAR (🐶 menüsü → Ayarlar…)
 • Mola hatırlatıcısı ve süresi
 • Kısayollar (top at, gizle/göster). Seçtiğin kısayolu başka bir uygulama kullanıyorsa burada uyarı çıkar.
 • Tam ekranda görünmeme, ekran paylaşımında görünmeme
+• Müzikle dans, yılbaşı süsleri (otomatik / açık / kapalı), masaüstüne kar
 • Yeni sürümleri denetleme (açıkken günde iki kez GitHub'a yeni sürüm var mı diye sorar)
 
 Gereken: macOS 13 (Ventura) veya daha yeni.

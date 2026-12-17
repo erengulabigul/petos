@@ -102,6 +102,19 @@ struct Learning: Equatable {
     }
 }
 
+/// Yılbaşı: 15 Aralık – 6 Ocak arası süsler
+enum Holiday {
+    static func inSeason(_ d: Date, calendar: Calendar = .current) -> Bool {
+        let c = calendar.dateComponents([.month, .day], from: d)
+        return (c.month == 12 && (c.day ?? 0) >= 15) || (c.month == 1 && (c.day ?? 99) <= 6)
+    }
+
+    static func isNewYearsDay(_ d: Date, calendar: Calendar = .current) -> Bool {
+        let c = calendar.dateComponents([.month, .day], from: d)
+        return c.month == 1 && c.day == 1
+    }
+}
+
 /// Gün düzeni: yatma ve kalkma saatleri (gece yarısını aşabilir)
 struct DayClock: Equatable {
     var bedtime = 23

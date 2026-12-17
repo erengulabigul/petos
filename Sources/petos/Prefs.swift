@@ -86,6 +86,12 @@ final class Prefs: ObservableObject {
     @Published var hideShortcut: Shortcut { didSet { d.set(hideShortcut.rawValue, forKey: "hideShortcut"); changed() } }
     @Published var hideInFullScreen: Bool { didSet { d.set(hideInFullScreen, forKey: "hideInFullScreen"); changed() } }
     @Published var hideFromCapture: Bool { didSet { d.set(hideFromCapture, forKey: "hideFromCapture"); changed() } }
+    /// Yılbaşı süsleri: otomatik (15 Aralık – 6 Ocak), açık, kapalı
+    @Published var holidayMode: HolidayMode { didSet { d.set(holidayMode.rawValue, forKey: "holidayMode"); changed() } }
+    /// Yılbaşında masaüstüne kar yağsın
+    @Published var snow: Bool { didSet { d.set(snow, forKey: "snow"); changed() } }
+    /// Başka bir uygulama müzik çalınca dans etsin
+    @Published var danceToMusic: Bool { didSet { d.set(danceToMusic, forKey: "danceToMusic"); changed() } }
     /// Günde iki kez GitHub'da yeni sürüm var mı diye bakar
     @Published var autoUpdate: Bool { didSet { d.set(autoUpdate, forKey: "autoUpdate"); changed() } }
 
@@ -108,6 +114,9 @@ final class Prefs: ObservableObject {
         hideInFullScreen = get("hideInFullScreen", true)
         hideFromCapture = get("hideFromCapture", false)
         autoUpdate = get("autoUpdate", true)
+        holidayMode = HolidayMode(rawValue: get("holidayMode", "")) ?? .auto
+        snow = get("snow", true)
+        danceToMusic = get("danceToMusic", true)
     }
 
     /// Boş bırakılırsa varsayılan ad
@@ -119,4 +128,23 @@ final class Prefs: ObservableObject {
     var dayClock: DayClock { DayClock(bedtime: bedtime, wake: wake) }
 
     private func changed() { onChange?() }
+}
+
+enum HolidayMode: String, CaseIterable, Identifiable {
+    case auto, on, off
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .auto: return "Otomatik (15 Aralık – 6 Ocak)"
+        case .on: return "Açık"
+        case .off: return "Kapalı"
+        }
+    }
+    func active(on date: Date = Date()) -> Bool {
+        switch self {
+        case .auto: return Holiday.inSeason(date)
+        case .on: return true
+        case .off: return false
+        }
+    }
 }

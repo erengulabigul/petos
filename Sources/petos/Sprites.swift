@@ -50,10 +50,18 @@ enum Sprites {
     static let runDuty = 0.32
     static var runCycleDistance: CGFloat { CGFloat(runStride / runDuty / unit) * scale }
 
-    private struct Key: Hashable { let f: Frame; let carry: Carry }
+    private struct Key: Hashable { let f: Frame; let carry: Carry; let hat: Bool }
     private static var cache: [Key: NSImage] = [:]
 
+    /// Görüntünün boyu (şapkalı karelerde görüntü bundan hatRows satır daha uzundur; fazlası üsttedir)
     static var imageSize: CGSize { CGSize(width: CGFloat(gridW) * scale, height: CGFloat(gridH) * scale) }
+    static let hatRows = 10
+
+    /// Görüntüyü alt kenarı ve ortası imageSize'a göre hizalanmış çizer (şapka payı üstte kalır)
+    static func rect(for img: NSImage, centeredAt c: NSPoint = .zero) -> NSRect {
+        let s = imageSize
+        return NSRect(x: c.x - img.size.width / 2, y: c.y - s.height / 2, width: img.size.width, height: img.size.height)
+    }
 
     /// Ağzın ortası (görüntü koordinatı, punto, sol-üst köken). Oyuncaklar buraya çizilir.
     static func mouthPoint(_ f: Frame) -> CGPoint { point(Rig.mouth(Rig.pose(for: f))) }
@@ -66,13 +74,19 @@ enum Sprites {
 
     private static func point(_ v: V2) -> CGPoint { CGPoint(x: v.x / unit * Double(scale), y: v.y / unit * Double(scale)) }
 
-    static func image(_ f: Frame, carry: Carry = .none) -> NSImage {
-        let key = Key(f: f, carry: carry)
+    /// hat: Noel şapkası (yılbaşı modu)
+    static func image(_ f: Frame, carry: Carry = .none, hat: Bool = false) -> NSImage {
+        let key = Key(f: f, carry: carry, hat: hat)
         if let img = cache[key] { return img }
         var c = Canvas()
         var p = Rig.pose(for: f)
         if carry != .none { p.carry = true; p.carryBall = carry == .ball; p.tongue = false; p.mouthOpen = false }
         Rig.draw(p, on: &c)
+        if hat {
+            // şapkalı karelerde üstte boşluk: görüntü yukarı doğru uzar, alt kenar ve ölçüler aynı kalır
+            c = c.padded(top: hatRows)
+            Rig.drawHat(p, shiftRows: hatRows, &c)
+        }
         let img = c.makeImage(scale: scale)
         cache[key] = img
         return img
@@ -81,7 +95,7 @@ enum Sprites {
 
 // MARK: - Malzemeler ve renkler
 
-enum Mat: UInt8 { case none = 0, coat, coatFar, ear, nose, eye, shine, tongue, mouth, ball }
+enum Mat: UInt8 { case none = 0, coat, coatFar, ear, nose, eye, shine, tongue, mouth, ball, hatRed, hatWhite }
 
 private let ramps: [Mat: [UInt32]] = [      // koyu, ana, açık, parlak
     .coat:    [0xB9572C, 0xE0913F, 0xF0AC57, 0xF8CB82],
@@ -93,21 +107,25 @@ private let ramps: [Mat: [UInt32]] = [      // koyu, ana, açık, parlak
     .tongue:  [0xC2403F, 0xE0606A, 0xF08890, 0xF08890],
     .mouth:   [0x1E120C, 0x1E120C, 0x1E120C, 0x1E120C],
     .ball:    [0x1F6B2A, 0x34A03C, 0x62CC5A, 0xF2F7EC],   // yeşil top; 3 = beyaz dikiş
+    .hatRed:  [0x8E1B22, 0xC8323A, 0xE2525A, 0xF07A80],   // Noel şapkası
+    .hatWhite: [0xB8C0CC, 0xDCE2EA, 0xF6F8FB, 0xFFFFFF],
 ]
 private let outlineColor: UInt32 = 0x1E120C
 
 // MARK: - Piksel tuvali
 
 struct Canvas {
-    let w = Sprites.gridW, h = Sprites.gridH
+    let w = Sprites.gridW, h: Int
     var mat: [Mat]
     var tone: [Int]
     var layer: [Int]
 
-    init() {
-        mat = Array(repeating: .none, count: Sprites.gridW * Sprites.gridH)
-        tone = Array(repeating: 1, count: Sprites.gridW * Sprites.gridH)
-        layer = Array(repeating: 0, count: Sprites.gridW * Sprites.gridH)
+    /// extraTop: üstte fazladan satır (şapka için)
+    init(extraTop: Int = 0) {
+        h = Sprites.gridH + extraTop
+        mat = Array(repeating: .none, count: Sprites.gridW * h)
+        tone = Array(repeating: 1, count: Sprites.gridW * h)
+        layer = Array(repeating: 0, count: Sprites.gridW * h)
     }
 
     func inside(_ x: Int, _ y: Int) -> Bool { x >= 0 && y >= 0 && x < w && y < h }
@@ -134,6 +152,16 @@ struct Canvas {
     /// Geometri noktasını piksele çevir
     static func px(_ v: V2) -> (Int, Int) { (Int(floor(v.x / u)), Int(floor(v.y / u))) }
     static func center(_ x: Int, _ y: Int) -> V2 { V2((Double(x) + 0.5) * u, (Double(y) + 0.5) * u) }
+
+    /// Bu tuvali, üstünde `rows` boş satır olan daha uzun bir tuvale kopyala
+    func padded(top rows: Int) -> Canvas {
+        var big = Canvas(extraTop: rows + h - Sprites.gridH)
+        let off = rows * w
+        for i in 0..<mat.count {
+            big.mat[i + off] = mat[i]; big.tone[i + off] = tone[i]; big.layer[i + off] = layer[i]
+        }
+        return big
+    }
 
     mutating func dot(_ v: V2, _ m: Mat, tone t: Int = 1, layer l: Int) {
         let (x, y) = Canvas.px(v); set(x, y, m, tone: t, layer: l)
@@ -576,7 +604,7 @@ enum Rig {
     // MARK: Çizim
 
     static let layerFarHind = 1, layerFarFront = 2, layerTail = 3, layerBody = 4,
-               layerNearHind = 5, layerNearFront = 6, layerHead = 7, layerEar = 8
+               layerNearHind = 5, layerNearFront = 6, layerHead = 7, layerEar = 8, layerHat = 9
     static let headScale = 1.25
 
     /// Tüy salınımı: (yatay, dikey) piksel kayması
@@ -778,5 +806,42 @@ enum Rig {
             c.dot(tipC + rotate(V2(dx, i % 2 == 0 ? 1.6 : 0.4) * k, er), .ear, tone: i % 2 == 0 ? 0 : 1, layer: layerEar)
         }
         c.darkenEdges(of: layerEar)
+    }
+
+    /// Noel şapkası: kafatasının üstünde beyaz kenar, arkaya sarkan kırmızı külah, ucunda ponpon.
+    /// shiftRows: tuvalin üstüne eklenen boş satır sayısı (geometri o kadar aşağı kayar)
+    static func drawHat(_ p: RigPose, shiftRows: Int, _ c: inout Canvas) {
+        let k = headScale, r = p.headRot
+        let a0 = body(p, headAnchor) + p.headOffset + V2(0, Double(shiftRows) * Canvas.u)
+        func hp(_ x: Double, _ y: Double) -> V2 { a0 + rotate(V2(x, y) * k, r) }
+        let L = layerHat
+        // külah: kafa koordinatında üçgen (arkaya ve biraz aşağı sarkar)
+        let a = V2(-5.3, -3.5), b = V2(3.6, -4.7), tip = V2(-6.4, -12.8)
+        func inTri(_ q: V2) -> Bool {
+            func side(_ p1: V2, _ p2: V2) -> Double { (p2.x - p1.x) * (q.y - p1.y) - (p2.y - p1.y) * (q.x - p1.x) }
+            let d1 = side(a, b), d2 = side(b, tip), d3 = side(tip, a)
+            return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))
+        }
+        let corners = [a, b, tip].map { hp($0.x, $0.y) }
+        let lo = V2(corners.map(\.x).min()! - 1, corners.map(\.y).min()! - 1)
+        let hi = V2(corners.map(\.x).max()! + 1, corners.map(\.y).max()! + 1)
+        let u = Canvas.u
+        let origin = hp(0, 0)
+        for y in Int(floor(lo.y / u))...Int(ceil(hi.y / u)) {
+            for x in Int(floor(lo.x / u))...Int(ceil(hi.x / u)) {
+                let q = rotate(Canvas.center(x, y) - origin, -r) / k
+                guard inTri(q) else { continue }
+                // ışık önden-üstten: ön kenar açık, arka koyu
+                let t = q.x > 0.5 ? 2 : (q.x < -5.6 ? 0 : 1)
+                c.set(x, y, .hatRed, tone: t, layer: L)
+            }
+        }
+        // kıvrımın gölgesi
+        c.capsule(hp(-3.4, -7.0), hp(-5.4, -10.2), 0.5, .hatRed, layer: L, bias: -1)
+        // beyaz kürk kenar
+        c.capsule(hp(-5.4, -3.3), hp(4.0, -4.5), 1.3 * k, .hatWhite, layer: L)
+        // ponpon
+        c.ellipse(hp(-6.9, -12.9), V2(1.8, 1.8) * k, .hatWhite, layer: L)
+        c.darkenEdges(of: L)
     }
 }

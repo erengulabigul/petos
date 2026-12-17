@@ -19,6 +19,8 @@ enum DogState {
     case snacking
     /// oyuncağı fareyle çekiştiriyorlar
     case tugging
+    /// müzik çalıyor: dans ediyor
+    case dancing
 }
 
 /// Sahibinin komutları
@@ -73,6 +75,7 @@ enum Goal: Equatable {
     case visit(String)   // imlecin yanına gel, bir şey söyle
     case come            // "Gel" komutu
     case digUp           // gömdüğü kemiği çıkarmaya
+    case greet           // sahibi geldi: koşup karşıla
 
     var limit: Double {
         switch self {
@@ -81,21 +84,21 @@ enum Goal: Equatable {
         case .bowl: return 70
         case .bed: return 40
         case .chase: return 14
-        case .visit, .come: return 30
+        case .visit, .come, .greet: return 30
         case .digUp: return 50
         }
     }
     /// Hedef hareket ediyor mu (sık sık yeniden planla)
     var dynamic: Bool {
         switch self {
-        case .fetch, .bringBall, .chase, .visit, .come: return true
+        case .fetch, .bringBall, .chase, .visit, .come, .greet: return true
         default: return false
         }
     }
     /// Koşarak mı gider. Ziyarette yarı yarıya: hedef konulurken bir kez seçilir (bkz. Dog.goalRuns).
     func chooseRuns() -> Bool {
         switch self {
-        case .fetch, .bringBall, .chase, .come: return true
+        case .fetch, .bringBall, .chase, .come, .greet: return true
         case .visit: return Bool.random()
         default: return false
         }
@@ -215,6 +218,22 @@ final class Dog {
     var hangUntil: Double = -1
     /// En son kendi isteğiyle yan ekrana geçtiği zaman
     var screenHopAt: Double = -1000
+
+    // eğlence (DogFun.swift)
+    /// Başka bir uygulama müzik çalıyor
+    var musicOn = false
+    var danceTime: Double = 0
+    var danceLength: Double = 20
+    var danceDir: CGFloat = 1
+    var lastDanceEnd: Double = -1000
+    /// Menüden denendi (müzik çalmıyor)
+    var danceDemo = false
+    /// Yere inince dans edecek
+    var pendingDance = false
+    /// Karşılarken söyleyeceği söz
+    var greeting = "Hoş geldin!"
+    /// Yılbaşı modu: Noel şapkası takar
+    var holiday = false
     /// "Bekle" komutu: bu zamana kadar yerinden ayrılmaz
     var stayUntil: Double = -1
     /// Ödül: hangi numaraya verildi
@@ -255,7 +274,7 @@ final class Dog {
 
     var center: CGPoint {
         if state == .climbing { return CGPoint(x: x + climbSide * bodyH / 2, y: y - bodyW / 2) }
-        return CGPoint(x: x, y: y - bodyH / 2)
+        return CGPoint(x: x, y: y - bodyH / 2 - lift)
     }
 
     /// Tıklanabilir alan (CG): gövdeyi kaplayan kutu, tırmanırken dikey
@@ -284,7 +303,7 @@ final class Dog {
     var isLively: Bool {
         if goal != nil || !hearts.isEmpty { return true }
         switch state {
-        case .walking, .airborne, .climbing, .held, .trick, .petted, .tugging, .digging, .snacking: return true
+        case .walking, .airborne, .climbing, .held, .trick, .petted, .tugging, .digging, .snacking, .dancing: return true
         case .inBed: return bedMode == .happy
         default: return false
         }
@@ -322,6 +341,7 @@ final class Dog {
         case .chewing: return .chew(Int(anim / 0.28) % 2)
         case .digging: return .dig(Int(anim / 0.16) % 2)
         case .tugging: return .tug(Int(anim / 0.14) % 2)
+        case .dancing: return danceHopping ? .jump : .happy(Int(anim / 0.11) % 4)
         case .petted: return .happy(Int(anim / 0.11) % 4)
         case .inBed:
             switch bedMode {
@@ -404,6 +424,9 @@ final class Dog {
         case .tugging:
             guard followPlatform() else { endTug(dogKeeps: true); fall(); return }
             updateTug(dt)
+        case .dancing:
+            guard followPlatform() else { fall(); return }
+            updateDance(dt)
         case .idle, .walking, .sitting, .sleeping:
             guard followPlatform() else { fall(); return }
             if state == .walking {
@@ -549,6 +572,7 @@ final class Dog {
         state = .idle
         timer = goal != nil ? 0.15 : .random(in: 0.4...1.2)
         if morningOut { startTrick(.stretch) }
+        if pendingDance { pendingDance = false; startDance(demo: true) }
     }
 
     private func climb(_ d: CGFloat) {

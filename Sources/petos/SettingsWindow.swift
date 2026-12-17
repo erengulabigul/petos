@@ -74,6 +74,16 @@ struct SettingsView: View {
                 Text("⌘ tuşunu basılı tutarken \(Turkish.genitive(prefs.dogName)) altındaki pencereye tıklayabilirsin.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
+            Section("Eğlence") {
+                Toggle("Müzik çalınca dans etsin", isOn: $prefs.danceToMusic)
+                Picker("Yılbaşı süsleri", selection: $prefs.holidayMode) {
+                    ForEach(HolidayMode.allCases) { Text($0.label).tag($0) }
+                }
+                Toggle("Masaüstüne kar yağsın", isOn: $prefs.snow)
+                    .disabled(prefs.holidayMode == .off)
+                Text("Yılbaşında \(prefs.dogName) Noel şapkası takar, yatağın yanında bir çam ağacı durur. Kar, pencerelerin arkasında, masaüstünde yağar.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
             Section("Güncelleme") {
                 Toggle("Yeni sürümleri denetle", isOn: $prefs.autoUpdate)
                 Text("Açıkken günde iki kez GitHub'a yeni sürüm olup olmadığı sorulur. Başka bir bilgi gönderilmez.")

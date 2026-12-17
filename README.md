@@ -11,6 +11,11 @@ macOS için küçük bir masaüstü hayvanı. Karamel pencerelerin üstünde gez
 - **Oyuncaklar:** Top (kovalar, havada yakalar, getirir), kemik (kemirir, toprağa gömer, sonra hatırlayıp çıkarır), halat (ağzındayken fareyle tutup çekiştirirsin) ve peluş tilki (ağzında taşır, sarılıp yatar, gece yatağına götürür; o da çekiştirilebilir). İmleci yanında hızlıca sallarsan kovalar.
 - **Komutlar ve ödül:** Otur, Yat, Gel, Bekle. Bir numaradan hemen sonra ödül verirsen o numarayı öğrenir ve daha sık yapar.
 - **Durum:** Menüde tokluk, keyif, son mama zamanı ve en iyi öğrendiği numara görünür.
+- **Neler yapabilir?:** Menüdeki ✨ bölümünde her özellik kısa açıklamasıyla yazar; tıklayınca Karamel gösterir ya da anlatır.
+- **Hoş geldin:** Ekran kilidini açınca ya da uzun bir aradan sonra koşup karşılar; ne kadar uzun yoksan o kadar sevinir.
+- **Müzikle dans:** Başka bir uygulama müzik çalınca dans eder (görüşmedeyken etmez).
+- **Fotoğraf:** Menüden Karamel'in o anki hâlinin çerçeveli bir fotoğrafı Resimler › petos klasörüne kaydedilir ve panoya kopyalanır.
+- **Yılbaşı:** 15 Aralık – 6 Ocak arası Noel şapkası takar, yatağın yanında çam ağacı durur, masaüstüne kar yağar (ayarlardan değiştirilebilir).
 - **Güncelleme:** Yeni sürüm çıkınca menüde görünür, tek tıkla kurulup yeniden açılır.
 - **Okşama:** İmleci yavaşça üstünde gezdirince kuyruk sallar, kalpler çıkar.
 - **Bakım:** Açlık ve keyif zamanla değişir ve kaydedilir. Uygulama kapalıyken de Karamel acıkır.
@@ -74,9 +79,11 @@ Sürüm numarası `VERSION` dosyasından okunur. Derleme numarası commit sayıs
   ```
   Aynı şekilde `com.petos.debug.hungry` Karamel'i acıktırır, `com.petos.debug.settings` ayarları açar.
   `com.petos.debug.throwToy` (object: `"ball"`, `"bone"`, `"rope"`, `"fox"`, `"treat"`) oyuncak atar,
-  `com.petos.debug.command` (object: `"0"` Otur, `"1"` Yat, `"2"` Gel, `"3"` Bekle) komut verir.
+  `com.petos.debug.command` (object: `"0"` Otur, `"1"` Yat, `"2"` Gel, `"3"` Bekle) komut verir,
+  `com.petos.debug.music` (object: `"1"` / `"0"`) müzik başladı / bitti der, `com.petos.debug.welcome`
+  (object: dakika) karşılamayı, `com.petos.debug.photo` fotoğrafı dener.
   Bu tetikleyiciler yayın (release) sürümünde yoktur.
-- `PETOS_PREVIEW_DIR=/tmp/petos-onizleme swift test --filter PreviewTests` yeni çizimlerin bir önizleme tablosunu (`scenes.png`) üretir.
+- `PETOS_PREVIEW_DIR=/tmp/petos-onizleme swift test --filter PreviewTests` çizimlerin önizlemelerini üretir (`scenes.png`, `hats.png`, `dance.png`, `photo.png`, `menu.png`).
 
 ## Kod yapısı
 
@@ -89,6 +96,9 @@ Sürüm numarası `VERSION` dosyasından okunur. Derleme numarası commit sayıs
 | `DogCare.swift` | Mama ve yatak |
 | `DogInteraction.swift` | Fare, komutlar, okşama, numaralar, bildirim ve mola |
 | `DogPlay.swift` | Oyuncaklar: getirme, kemirme ve gömme, sarılma, çekiştirme, ödülle öğrenme |
+| `DogFun.swift` | Müzikle dans, hoş geldin karşılaması |
+| `Decor.swift`, `Photo.swift` | Yılbaşı süsleri (çam ağacı, kar); fotoğraf kartı |
+| `FeatureGuide.swift` | Menüdeki "Neler yapabilir?" rehberi |
 | `Needs.swift` | Açlık/keyif ve öğrenilen numaralar (kalıcı), gün düzeni, Türkçe ekler |
 | `Prefs.swift`, `SettingsWindow.swift` | Ayarlar ve ayarlar penceresi (SwiftUI) |
 | `Sprites.swift` | İskelet (rig) tabanlı pixel-art köpek çizimi |
@@ -103,4 +113,4 @@ Sürüm numarası `VERSION` dosyasından okunur. Derleme numarası commit sayıs
 
 ## Gizlilik
 
-petos yalnızca pencerelerin konum ve boyutlarını okur; içeriklerini okumaz, Ekran Kaydı izni istemez. Mikrofon için yalnızca "şu an bir uygulama mikrofonu kullanıyor mu?" bilgisini sorar; ses kaydetmez, izin istemez. Tek ağ bağlantısı güncelleme denetimidir: günde iki kez GitHub'a son sürümün numarası sorulur (ayarlardan kapatılabilir). Bunun dışında hiçbir veri bilgisayarın dışına gönderilmez.
+petos yalnızca pencerelerin konum ve boyutlarını okur; içeriklerini okumaz, Ekran Kaydı izni istemez. Mikrofon için yalnızca "şu an bir uygulama mikrofonu kullanıyor mu?", hoparlör için "başka bir uygulama ses çalıyor mu?" bilgisini sorar; sesi dinlemez, kaydetmez, izin istemez. Fotoğraf özelliği ekran görüntüsü almaz, Karamel'i yeniden çizer. Tek ağ bağlantısı güncelleme denetimidir: günde iki kez GitHub'a son sürümün numarası sorulur (ayarlardan kapatılabilir). Bunun dışında hiçbir veri bilgisayarın dışına gönderilmez.

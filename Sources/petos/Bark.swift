@@ -16,6 +16,8 @@ final class BarkPlayer {
 
     private var sounds: [BarkKind: Data] = [:]
     private var playing: [AVAudioPlayer] = []
+    /// En son ne zaman ses çaldı (müzik algılamada kendi havlamalarını saymamak için)
+    private(set) var lastPlayed: Double = -100
 
     init() {
         for (k, s) in BarkPlayer.allSounds() { sounds[k] = BarkPlayer.wav(s) }
@@ -27,6 +29,7 @@ final class BarkPlayer {
         p.volume = volume
         p.play()
         playing.append(p)
+        lastPlayed = CACurrentMediaTime()
     }
 
     // MARK: - Ses tarifleri

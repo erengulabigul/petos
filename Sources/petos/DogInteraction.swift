@@ -303,6 +303,7 @@ extension Dog {
         stopEating()
         if state == .tugging { endTug(dogKeeps: true) }
         dropToy()
+        pendingDance = false
         goal = nil
         leapTarget = nil
         morningOut = false

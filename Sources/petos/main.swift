@@ -11,6 +11,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     func toy(_ k: ToyKind) -> Toy { toys.first { $0.kind == k }! }
     var toyCtls: [ToyController] = []
     let updater = Updater()
+    let tree = TreeController()
+    let guide = FeatureGuide()
+    var guideItem: NSMenuItem!
+    let snow = SnowController()
     var panel: NSPanel!
     var view: DogView!
     var bed: BedController!
@@ -49,6 +53,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     var lastNotification = false
     var activeSince = CACurrentMediaTime()
     var lastReminder = -Double.infinity
+
+    // hoş geldin: ne zamandan beri yok, ekran kilitli mi
+    var awaySince: Date?
+    var screenLocked = false
+    var sleptAt: Date?
+    var lastIdle: Double = 0
+    // müzik: art arda kaç denetimde çalıyordu
+    var musicStreak = 0
 
     // güncelleme
     let launchedAt = CACurrentMediaTime()
@@ -127,6 +139,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let ws = NSWorkspace.shared.notificationCenter
         ws.addObserver(self, selector: #selector(willSleep), name: NSWorkspace.willSleepNotification, object: nil)
         ws.addObserver(self, selector: #selector(didWake), name: NSWorkspace.didWakeNotification, object: nil)
+        ws.addObserver(self, selector: #selector(screensSlept), name: NSWorkspace.screensDidSleepNotification, object: nil)
+        ws.addObserver(self, selector: #selector(screensWoke), name: NSWorkspace.screensDidWakeNotification, object: nil)
+        let lock = DistributedNotificationCenter.default()
+        lock.addObserver(self, selector: #selector(screenLockedNote), name: Notification.Name("com.apple.screenIsLocked"), object: nil)
+        lock.addObserver(self, selector: #selector(screenUnlockedNote), name: Notification.Name("com.apple.screenIsUnlocked"), object: nil)
 
         #if DEBUG
         // geliştirme için: dışarıdan tetikleyiciler (yayın sürümünde yok)
@@ -142,6 +159,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             guard let self, let i = (n.object as? String).flatMap(Int.init), Command.allCases.indices.contains(i) else { return }
             dog.command(Command.allCases[i])
         }
+        dnc.addObserver(forName: Notification.Name("com.petos.debug.welcome"), object: nil, queue: .main) { [weak self] n in
+            let minutes = (n.object as? String).flatMap(Double.init) ?? 10
+            self?.dog.welcome(away: minutes * 60)
+        }
+        dnc.addObserver(forName: Notification.Name("com.petos.debug.music"), object: nil, queue: .main) { [weak self] n in
+            self?.dog.musicChanged((n.object as? String) == "1")
+        }
+        dnc.addObserver(forName: Notification.Name("com.petos.debug.photo"), object: nil, queue: .main) { [weak self] _ in
+            self?.takePhoto()
+        }
         dnc.addObserver(forName: Notification.Name("com.petos.debug.hungry"), object: nil, queue: .main) { [weak self] _ in
             guard let self else { return }
             dog.hunger = 0.95
@@ -154,6 +181,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         #endif
 
         startTimer(hz: 60)
+        announceGuide()
+    }
+
+    /// Yeni bir sürüm ilk kez açılınca Karamel rehberi haber verir
+    private func announceGuide() {
+        let key = "guideAnnouncedVersion"
+        let v = SystemWatch.version
+        guard UserDefaults.standard.string(forKey: key) != v else { return }
+        UserDefaults.standard.set(v, forKey: key)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            guard let self, !hidden else { return }
+            dog.say("Neler yapabildiğim 🐶 menüsünde, ✨ bölümünde!", for: 7)
+            dog.onBark?(.double)
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -180,11 +221,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         mealItem = menu.addItem(withTitle: "", action: nil, keyEquivalent: "")
         trickItem = menu.addItem(withTitle: "", action: nil, keyEquivalent: "")
         menu.addItem(.separator())
+        guideItem = menu.addItem(withTitle: "✨ Neler yapabilir?", action: nil, keyEquivalent: "")
+        menu.addItem(.separator())
         updateItem = item("", #selector(installUpdate))
         updateItem.isHidden = true
         callItem = item("", #selector(callDog))
         putToBedItem = item("", #selector(putToBed))
         _ = item("Mamayı doldur", #selector(fillBowl))
+        _ = item("📷 Fotoğrafını çek", #selector(takePhoto))
         treatItem = item("Ödül ver", #selector(giveTreatFromMenu))
 
         let commands = NSMenu()
@@ -246,6 +290,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         soundMenuItem.state = prefs.soundEnabled ? .on : .off
         loginMenuItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
         updateStatusLines()
+        guideItem.submenu = guide.menu(guideSections())
         if let r = updater.available {
             updateItem.isHidden = false
             updateItem.title = updater.installing ? "⬇️ Yeni sürüm \(r.version) indiriliyor…" : "⬆️ Yeni sürüm \(r.version) — Yükle"
@@ -268,6 +313,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         barks.enabled = prefs.soundEnabled
         barks.volume = Float(prefs.volume)
         if !prefs.muteDuringCalls { barks.quiet = false }
+        if !prefs.danceToMusic { musicStreak = 0; dog.musicChanged(false) }
+        applyHoliday()
         updateShortcuts()
         applyWindowBehavior()
         updateMenu()
@@ -301,7 +348,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         var behavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         if !prefs.hideInFullScreen { behavior.insert(.fullScreenAuxiliary) }
         let sharing: NSWindow.SharingType = prefs.hideFromCapture ? .none : .readOnly
-        for p in [panel, bed.panel, bowl.panel] as [NSWindow] + toyCtls.map(\.panel) {
+        for p in [panel, bed.panel, bowl.panel, tree.panel] as [NSWindow] + toyCtls.map(\.panel) {
             if p.collectionBehavior != behavior { p.collectionBehavior = behavior }
             if p.sharingType != sharing { p.sharingType = sharing }
         }
@@ -325,6 +372,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     @objc func toggleBed() {
         bed.visible.toggle()
         if !bed.visible, dog.state == .inBed { dog.leaveBed(); dog.fall() }
+        applyHoliday()
         updateMenu()
     }
 
@@ -523,6 +571,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         bed.suppressed = h
         bowl.suppressed = h
         for c in toyCtls { c.suppressed = h }
+        applyHoliday()
         if h {
             hiddenAt = now
             panel.orderOut(nil)
@@ -555,13 +604,172 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         for t in toys where t.exists && !t.carried && !world.bounds.contains(CGPoint(x: t.x, y: t.y)) {
             remove(t)
         }
+        snow.rebuild()
     }
 
-    @objc func willSleep() { dog.needs.save(to: .standard) }
+    @objc func willSleep() {
+        dog.needs.save(to: .standard)
+        sleptAt = Date()
+        if awaySince == nil { awaySince = Date() }
+    }
 
     @objc func didWake() {
         activeSince = CACurrentMediaTime()   // uyku = mola
         world.refresh()
+        // Mac uyurken döngü durur: geçen sürede acıkmış / sıkılmış olsun
+        if let t = sleptAt {
+            sleptAt = nil
+            dog.needs.catchUp(elapsed: Date().timeIntervalSince(t))
+        }
+    }
+
+    // MARK: - Hoş geldin
+
+    @objc func screensSlept() { if awaySince == nil { awaySince = Date() } }
+
+    @objc func screensWoke() {
+        // kilit ekranı varsa karşılama kilit açılınca yapılır
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self, !screenLocked else { return }
+            greetIfBack()
+        }
+    }
+
+    @objc func screenLockedNote() {
+        screenLocked = true
+        if awaySince == nil { awaySince = Date() }
+    }
+
+    @objc func screenUnlockedNote() {
+        screenLocked = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.greetIfBack() }
+    }
+
+    /// En az bir dakika yoktuysa Karamel koşup karşılar
+    private func greetIfBack() {
+        lastIdle = 0   // kilitliyken birikmiş boşta kalma süresi ikinci kez karşılatmasın
+        guard let since = awaySince else { return }
+        awaySince = nil
+        let away = Date().timeIntervalSince(since)
+        guard away >= 60, !hidden else { return }
+        dog.welcome(away: away, newYear: dog.holiday && Holiday.isNewYearsDay(Date()))
+    }
+
+    // MARK: - Özellik rehberi
+
+    private func guideSections() -> [FeatureGuide.Section] {
+        let name = prefs.dogName
+        let acc = Turkish.accusative(name)
+        func say(_ text: String) -> () -> Void {
+            { [weak self] in
+                guard let self else { return }
+                setHidden(false)
+                dog.say(text, for: 4)
+                dog.onBark?(.small)
+            }
+        }
+        func show(_ f: @escaping () -> Void) -> () -> Void { { [weak self] in self?.setHidden(false); f() } }
+        let throwKey = prefs.throwShortcut == .off ? "" : " Kısayol: \(prefs.throwShortcut.label)"
+        let hideKey = prefs.hideShortcut == .off ? "" : " Kısayol: \(prefs.hideShortcut.label)"
+        typealias F = FeatureGuide.Feature
+        return [
+            .init(title: "Gezinti", features: [
+                F(emoji: "🐾", title: "Gezer, zıplar, tırmanır",
+                  text: "Pencerelerin üstünde gezer, kenarından sarkar.\nÜstündeki pencere kapanınca ürküp zıplar.",
+                  action: show { [unowned self] in callDog() }),
+                F(emoji: "🤲", title: "Okşama",
+                  text: "Fareyi üstünde yavaşça gezdir:\nkuyruk sallar, kalpler çıkar.",
+                  action: say("Fareyi üstümde yavaşça gezdir! 💕"), tryIt: false),
+                F(emoji: "🖐", title: "Kucağa alma ve tıklama",
+                  text: "Tutup sürükle, bırakınca düşer (fırlatabilirsin de).\nTıklarsan havlar ya da adını söyler.",
+                  action: say("Beni tutup sürükleyebilirsin!"), tryIt: false),
+                F(emoji: "🏃", title: "Kovalamaca",
+                  text: "Fareyi yanında hızlı hızlı salla,\nimlecin peşine düşer.",
+                  action: say("İmleci yanımda hızlıca salla, yakalarım!"), tryIt: false),
+            ]),
+            .init(title: "Oyun", features: [
+                F(emoji: "🎾", title: "Top",
+                  text: "Atınca koşup getirir, havada yakalar.\(throwKey)",
+                  action: show { [unowned self] in throwToy(.ball) }),
+                F(emoji: "🦴", title: "Kemik",
+                  text: "Kemirir, toprağa gömer, sonra hatırlayıp çıkarır.\nTümseğe tıklarsan kemik fırlar.",
+                  action: show { [unowned self] in throwToy(.bone) }),
+                F(emoji: "🪢", title: "Halat",
+                  text: "Ağzındayken halatı fareyle tutup çek: çekiştirirsiniz!\nSert çekersen bırakabilir, hafif tutarsan o kazanır.",
+                  action: show { [unowned self] in throwToy(.rope) }),
+                F(emoji: "🦊", title: "Tilki",
+                  text: "Ağzında taşır, ona sarılıp yatar,\ngece tilkisini yatağına götürür. Çekiştirilebilir.",
+                  action: show { [unowned self] in throwToy(.fox) }),
+                F(emoji: "🎵", title: "Müzikle dans",
+                  text: "Bilgisayardan müzik çalınca dans eder.\nGörüşmedeyken etmez.",
+                  action: show { [unowned self] in dog.demoDance() }),
+            ]),
+            .init(title: "Eğitim", features: [
+                F(emoji: "🍪", title: "Ödül ve öğrenme",
+                  text: "Bir numara yaptıktan hemen sonra (10 sn) ödül verirsen\no numarayı öğrenir ve daha sık yapar.",
+                  action: show { [unowned self] in giveTreat() }),
+                F(emoji: "🗣", title: "Komutlar",
+                  text: "Otur, Yat, Gel, Bekle — 🐶 menüsü → Komutlar.",
+                  action: show { [unowned self] in dog.command(.sit) }),
+            ]),
+            .init(title: "Bakım", features: [
+                F(emoji: "🍖", title: "Mama",
+                  text: "Acıkınca kabına gider. Kaba tıklayınca dolar,\ndolu kap birkaç öğün yeter.",
+                  action: show { [unowned self] in fillBowl() }),
+                F(emoji: "🛏", title: "Yatak",
+                  text: "Gece kendi yatar, sabah gerinerek kalkar.\nTutup yatağına bırakırsan orada kalır.",
+                  action: show { [unowned self] in putToBed() }),
+                F(emoji: "👋", title: "Hoş geldin",
+                  text: "Ekran kilidini açınca ya da uzun aradan sonra\nkoşup seni karşılar.",
+                  action: show { [unowned self] in dog.welcome(away: 20 * 60) }),
+                F(emoji: "☕", title: "Mola ve bildirimler",
+                  text: "Uzun süre ara vermeden çalışınca mola hatırlatır.\nBildirim gelince havlar, görüşmede susar.",
+                  action: show { [unowned self] in dog.remindBreak() }),
+            ]),
+            .init(title: "Diğer", features: [
+                F(emoji: "📷", title: "Fotoğraf",
+                  text: "\(Turkish.genitive(name)) o anki hâlini kaydeder (Resimler › petos)\nve panoya kopyalar: mesaja yapıştırabilirsin.",
+                  action: { [unowned self] in takePhoto() }),
+                F(emoji: "🎄", title: "Yılbaşı",
+                  text: "15 Aralık – 6 Ocak: Noel şapkası, çam ağacı, kar.\nAyarlar'dan açıp kapatabilirsin.",
+                  action: { [unowned self] in openSettings() }, tryIt: false),
+                F(emoji: "🙈", title: "Gizle / göster",
+                  text: "🐶 menüsünden \(acc) gizleyebilirsin.\(hideKey)\nTam ekran uygulamalarda kendiliğinden gizlenir.",
+                  action: say("Gizlenirsem 🐶 menüsünden geri çağır!"), tryIt: false),
+                F(emoji: "⬆️", title: "Güncellemeler",
+                  text: "Yeni sürüm çıkınca menünün üstünde görünür,\ntek tıkla kurulur.",
+                  action: say("Yeni sürüm çıkınca haber veririm!"), tryIt: false),
+            ]),
+        ]
+    }
+
+    // MARK: - Yılbaşı
+
+    private func applyHoliday() {
+        let on = prefs.holidayMode.active()
+        dog.holiday = on
+        tree.setShown(on && bed.visible && !hidden)
+        if tree.shown { tree.place(nextTo: bed.panel.frame) }
+        snow.setShown(on && prefs.snow && !hidden)
+    }
+
+    // MARK: - Fotoğraf
+
+    @objc func takePhoto() {
+        setHidden(false)
+        let ph = world.primaryHeight
+        let bedR = dog.state == .inBed && bed.visible ? bed.rectCG(primaryHeight: ph) : nil
+        let bowlR = dog.state == .eating && bowl.visible
+            ? (bowl.rectCG(primaryHeight: ph), BowlArt.images[min(3, max(0, bowl.food))]) : nil
+        let img = Photo.render(dog: dog, name: prefs.dogName, bed: bedR, bowl: bowlR, tree: dog.holiday)
+        do {
+            let url = try Photo.save(img, name: prefs.dogName)
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+            dog.say(["Peynir! 📸", "Güzel çıktım mı? 📸"].randomElement()!, for: 2.4)
+            dog.onBark?(.small)
+        } catch {
+            alert("Fotoğraf kaydedilemedi", error.localizedDescription)
+        }
     }
 
     // MARK: - Açılışta başlat (macOS Giriş Öğeleri)
@@ -605,8 +813,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let anyInput = CGEventType(rawValue: ~0)!
         let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
         if idle > 5 * 60 { activeSince = now }            // 5 dakika ara = mola verilmiş say
-        barks.quiet = prefs.muteDuringCalls && SystemWatch.microphoneInUse()
+        let mic = SystemWatch.microphoneInUse()
+        barks.quiet = prefs.muteDuringCalls && mic
         autoCheckForUpdates(now)
+        applyHoliday()   // gün değişince süsler kendiliğinden gelir / gider
+
+        // uzun süre dokunulmadıysa (kilitlemeden) dönüşte de karşılar
+        if lastIdle > 10 * 60, idle < 5, awaySince == nil, !screenLocked {
+            dog.welcome(away: lastIdle)
+        }
+        lastIdle = idle
+
+        // müzik: iki denetim art arda (5-10 sn) çalıyorsa dans eder; görüşmedeyken etmez
+        var playing = false
+        if prefs.danceToMusic, !mic {
+            playing = SystemWatch.otherAppsPlayingAudio()
+                ?? (SystemWatch.outputDeviceRunning() && now - barks.lastPlayed > 4)
+        }
+        musicStreak = playing ? musicStreak + 1 : 0
+        let musicOn = musicStreak >= 2
+        if musicOn != dog.musicOn { dog.musicChanged(musicOn) }
+
         guard prefs.breakReminders else { return }
         if now - activeSince > Double(prefs.breakMinutes) * 60, now - lastReminder > 15 * 60 {
             lastReminder = now
@@ -662,6 +889,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         for t in toys { t.update(dt) }
         dog.update(dt)
         for c in toyCtls { c.sync() }
+        if tree.shown { tree.place(nextTo: bed.panel.frame) }
 
         let c = dog.center
         func half(_ v: CGFloat) -> CGFloat { (v * 2).rounded() / 2 }

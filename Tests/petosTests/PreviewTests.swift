@@ -96,6 +96,117 @@ final class PreviewTests: XCTestCase {
         Dog.hourOverride = 12
     }
 
+    /// Bütün kareler Noel şapkasıyla (şapka kesiliyor mu, kafaya oturuyor mu)
+    func testRenderHats() throws {
+        guard let dir = ProcessInfo.processInfo.environment["PETOS_PREVIEW_DIR"] else {
+            throw XCTSkip("önizleme istenmedi")
+        }
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        let frames: [Frame] = [.stand(0), .walk(2), .run(3), .sit(0), .sleep(0), .lie(0), .lieHappy(0), .happy(1),
+                               .eat(0), .scratch(0), .stretch, .yawn, .alert, .tug(0), .chew(0), .dig(0),
+                               .jump, .fall, .held, .blink]
+        let z: CGFloat = 3
+        let cw = Sprites.imageSize.width * z + 20, ch = (Sprites.imageSize.height + CGFloat(Sprites.hatRows) * Sprites.scale) * z + 20
+        let cols = 5
+        let rows = (frames.count + cols - 1) / cols
+        let out = NSImage(size: NSSize(width: cw * CGFloat(cols), height: ch * CGFloat(rows)))
+        out.lockFocus()
+        NSColor(srgbRed: 0.93, green: 0.95, blue: 0.97, alpha: 1).setFill()
+        NSRect(origin: .zero, size: out.size).fill()
+        NSGraphicsContext.current?.imageInterpolation = .none
+        for (i, f) in frames.enumerated() {
+            let img = Sprites.image(f, hat: true)
+            let o = NSPoint(x: CGFloat(i % cols) * cw + 10, y: out.size.height - CGFloat(i / cols + 1) * ch + 10)
+            NSColor(white: 0.85, alpha: 1).setFill()
+            NSRect(x: o.x, y: o.y, width: img.size.width * z, height: img.size.height * z).frame()
+            img.draw(in: NSRect(x: o.x, y: o.y, width: img.size.width * z, height: img.size.height * z))
+        }
+        out.unlockFocus()
+        let png = NSBitmapImageRep(data: out.tiffRepresentation!)!.representation(using: .png, properties: [:])!
+        try png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("hats.png"))
+    }
+
+    /// Fotoğraf kartı, çam ağacı, dans kareleri ve menü rehberinin bir benzeri
+    func testRenderFun() throws {
+        guard let dir = ProcessInfo.processInfo.environment["PETOS_PREVIEW_DIR"] else {
+            throw XCTSkip("önizleme istenmedi")
+        }
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        let world = World()
+        world.load(screens: [WorldTests.screen], windows: [], primaryHeight: 900)
+        func png(_ img: NSImage, _ name: String) throws {
+            let data = NSBitmapImageRep(data: img.tiffRepresentation!)!.representation(using: .png, properties: [:])!
+            try data.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name))
+        }
+
+        // fotoğraf: yılbaşında yatakta tilkisiyle
+        let d = Dog(world: world)
+        d.toys = ToyKind.allCases.map { Toy($0, world: world) }
+        d.holiday = true
+        let bed = CGRect(x: 400, y: 804, width: BedArt.size.width, height: BedArt.size.height)
+        d.bedRect = { bed }
+        d.toy(.fox)?.exists = true; d.toy(.fox)?.carried = true
+        d.enterBed(auto: false)
+        d.bedMode = .lie
+        d.x = bed.midX + 4; d.y = bed.minY + BedArt.surfaceY
+        try png(Photo.render(dog: d, name: "Karamel", bed: bed, tree: true), "photo.png")
+
+        // dans kareleri + ağaç
+        let cell = NSSize(width: 200, height: 150), z: CGFloat = 2
+        let out = NSImage(size: NSSize(width: cell.width * 5 * z, height: cell.height * z))
+        out.lockFocus()
+        NSColor(srgbRed: 0.93, green: 0.95, blue: 0.97, alpha: 1).setFill()
+        NSRect(origin: .zero, size: out.size).fill()
+        NSGraphicsContext.current?.imageInterpolation = .none
+        for (i, t) in [0.3, 1.25, 2.0, 3.1].enumerated() {
+            let dog = Dog(world: world)
+            dog.holiday = true
+            dog.x = 400; dog.y = 860
+            dog.platformID = world.area(at: 400).groundID
+            dog.startDance(demo: true)
+            dog.danceTime = t; dog.anim = t
+            dog.updateDance(0)
+            dog.speech = nil
+            let v = DogView(frame: NSRect(origin: .zero, size: cell))
+            v.dog = dog
+            let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds)!
+            v.cacheDisplay(in: v.bounds, to: rep)
+            let img = NSImage(size: cell); img.addRepresentation(rep)
+            let o = NSPoint(x: CGFloat(i) * cell.width * z, y: 0)
+            // kayan panelin zemine göre yeri: dog.center yükseklikle değişir
+            let dy = (dog.y - dog.bodyH / 2) - dog.center.y
+            img.draw(in: NSRect(x: o.x, y: o.y + dy * z, width: cell.width * z, height: cell.height * z))
+            NSColor(white: 0.75, alpha: 1).setFill()
+            NSRect(x: o.x + 10, y: (cell.height / 2 - dog.bodyH / 2) * z - 2, width: cell.width * z - 20, height: 2).fill()
+        }
+        let ts = TreeArt.size
+        for (i, f) in TreeArt.frames.enumerated() {
+            f.draw(in: NSRect(x: cell.width * 4 * z + 20 + CGFloat(i) * (ts.width * 2 + 20), y: 40, width: ts.width * 2, height: ts.height * 2))
+        }
+        out.unlockFocus()
+        try png(out, "dance.png")
+
+        // menü rehberinin benzeri
+        let items: [FeatureGuide.Feature] = [
+            .init(emoji: "🎾", title: "Top", text: "Atınca koşup getirir, havada yakalar. Kısayol: ⌃⌥T", action: {}),
+            .init(emoji: "🦊", title: "Tilki", text: "Ağzında taşır, ona sarılıp yatar,\ngece tilkisini yatağına götürür. Çekiştirilebilir.", action: {}),
+            .init(emoji: "🤲", title: "Okşama", text: "Fareyi üstünde yavaşça gezdir:\nkuyruk sallar, kalpler çıkar.", action: {}, tryIt: false),
+        ]
+        let menuImg = NSImage(size: NSSize(width: 420, height: 230))
+        menuImg.lockFocus()
+        NSColor(white: 0.96, alpha: 1).setFill()
+        NSBezierPath(roundedRect: NSRect(x: 0, y: 0, width: 420, height: 230), xRadius: 10, yRadius: 10).fill()
+        var y: CGFloat = 230 - 14
+        for f in items {
+            let t = FeatureGuide.title(f)
+            let h = t.boundingRect(with: NSSize(width: 390, height: 200), options: [.usesLineFragmentOrigin]).height
+            y -= h + 14
+            t.draw(with: NSRect(x: 18, y: y, width: 390, height: h), options: [.usesLineFragmentOrigin])
+        }
+        menuImg.unlockFocus()
+        try png(menuImg, "menu.png")
+    }
+
     private func label(_ s: String, at p: NSPoint) {
         NSAttributedString(string: s, attributes: [
             .font: NSFont.systemFont(ofSize: 20, weight: .semibold),
