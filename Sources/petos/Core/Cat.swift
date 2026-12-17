@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 // Reçel: Karamel'in ev arkadaşı, uykucu ve nazlı bir İran kedisi.
 // Çok uyur, pencerelerin üstüne çıkıp güneşlenir, kendini yalar, ağır ağır yürür.

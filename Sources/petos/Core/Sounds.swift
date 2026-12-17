@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Koddan üretilen köpek sesleri (hiçbir ses dosyası yok).
 /// Ses teli sinyali (harmonikler) → zaman içinde kayan ağız rezonansları (formantlar) → yumuşak zarf.

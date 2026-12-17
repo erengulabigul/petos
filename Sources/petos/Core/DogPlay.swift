@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Kazmanın amacı
 enum DigPurpose { case bury, unbury }

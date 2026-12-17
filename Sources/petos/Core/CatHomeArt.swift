@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Basit piksel çizici: renk (0 = boş) döndüren bir fonksiyondan, dışına kontur çekerek görüntü üretir
 private func pixelArt(w: Int, h: Int, scale: CGFloat, outline: UInt32,

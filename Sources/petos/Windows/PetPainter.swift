@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 // Karamel, Reçel, oyuncaklar ve eşyalar Windows'ta böyle çizilir. Mac'teki DogView / CatView çizimlerinin karşılığı.
 // Win32'ye dokunmaz; yazılar textMask(...) ile gelir (Windows'ta GDI çizer).

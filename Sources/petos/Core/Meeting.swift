@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 // Toplantı modu: kamera ya da mikrofon açıkken Karamel kendiliğinden kenara çekilip sessizce yatar.
 // Havlamaz, bildirime ve müziğe tepki vermez, mola hatırlatmaz; görüşme bitince gerinip kalkar.

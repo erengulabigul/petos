@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Karamel'in yatağı: pixel-art oval sepet + minder.
 /// İki katman: arka (arka kenar + minder) ve ön (ön duvar). Karamel yataktayken ön duvar onun önüne çizilir,

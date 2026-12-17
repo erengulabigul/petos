@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Menüde gösterilen durum yazıları (Mac ve Windows menüleri aynı yazıları kullanır)
 enum StatusText {

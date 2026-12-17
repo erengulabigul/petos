@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 // Windows kabuğunun çizim katmanı. Bu dosya Win32'ye dokunmaz (Mac'te de derlenip denenebilir).
 // Çekirdeğin pixel-art resimleri PetImage olarak burada kalır; pencereler Surface'e çizilip ekrana basılır.

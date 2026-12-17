@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 // Apple dışı platformlarda (Windows) Foundation'da olmayan küçük parçalar.
 // CGPoint, CGSize, CGRect ve CGFloat açık kaynak Foundation'da da var; CGVector yok.
@@ -9,7 +12,6 @@ struct CGVector: Equatable, Hashable {
     var dy: CGFloat
     init() { dx = 0; dy = 0 }
     init(dx: CGFloat, dy: CGFloat) { self.dx = dx; self.dy = dy }
-    init(dx: Double, dy: Double) { self.dx = CGFloat(dx); self.dy = CGFloat(dy) }
     static let zero = CGVector()
 }
 #endif

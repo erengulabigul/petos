@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 // Karamel'in üstündekiler: mevsim / doğum günü şapkaları ve dolaptan seçilen aksesuarlar.
 

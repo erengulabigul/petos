@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Mama kabı (koddan üretilen pixel art). food: 0 boş … 3 dolu
 enum BowlArt {

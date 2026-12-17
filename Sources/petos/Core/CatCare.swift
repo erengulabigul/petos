@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 // Reçel'in bakımı: acıkınca kabına gider (boşsa söylenir), uykusu gelince minderine kıvrılır,
 // arada bir Karamel'in yatağına kurulur. Lazer noktasını kovalar, taranmayı sever, balık ödülüne bayılır.

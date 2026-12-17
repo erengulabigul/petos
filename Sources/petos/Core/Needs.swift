@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Karamel'in ihtiyaçları: açlık ve keyif. Uygulama kapanınca kaydedilir, açılınca geçen süre kadar ilerler.
 struct Needs: Equatable {

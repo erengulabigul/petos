@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 // Karamel'in davranışı dört dosyaya bölünmüş durumda:
 //   Dog.swift             durum, ana döngü, platform takibi, fizik

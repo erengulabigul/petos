@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 // Yatak ve kap dolabı: renkler, minder deseni, kabın üstündeki resim, yatağa yazılan isim
 

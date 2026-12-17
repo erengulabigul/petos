@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Reçel'in (İran kedisi) kareleri
 enum CatFrame: Hashable {

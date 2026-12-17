@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Karamel ile Reçel: Karamel arada bir kediyi koklamaya gider; Reçel dinleniyorsa tıslar.
 extension Dog {

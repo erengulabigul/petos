@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 // Gösteri numaraları (beşlik, yuvarlanma, ölü taklidi, arka ayaklar, selam) ve hazine arama.
 // Numaralar ödülle öğretilir: henüz bilmediği numarada bazen şaşırır, ödül verdikçe her seferinde yapar.

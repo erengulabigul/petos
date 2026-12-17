@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Küçük bir piksel ressamı: şekilleri doldurur, sonra dış kontur çizer (oyuncak çizimleri için)
 struct PixelPainter {

@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Karamel — iskeletli (rig) pixel-art English Cocker Spaniel.
 /// Hiçbir hazır görsel yok: her kare gövde/bacak/kafa parçalarından piksel piksel çiziliyor.

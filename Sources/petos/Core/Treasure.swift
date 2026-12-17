@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Kazarken bulunan bir şey
 struct Treasure: Equatable {

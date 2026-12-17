@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Eğlence: müzikle dans, sahibini karşılama, yılbaşı
 extension Dog {

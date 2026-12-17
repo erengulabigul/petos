@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 // Windows kabuğunun mantığı: Karamel, Reçel, oyuncaklar ve eşyalar burada birbirine bağlanır, her karede güncellenir.
 // Win32'ye dokunmaz: pencereler ShellWindow, menü MenuEntry listesi olarak gelir (Mac'te sahte pencerelerle de denenebilir).

@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Köpeğin üzerinde durabileceği yatay bir kenar (CG koordinatları: sol-üst köken, y aşağı doğru artar).
 struct Platform: Equatable {

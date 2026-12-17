@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Saklanılacak yer: bir pencerenin arkası ya da yanında başka ekran olmayan bir ekran kenarı
 struct HideSpot: Equatable {

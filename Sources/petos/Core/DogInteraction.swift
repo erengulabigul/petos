@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Fare, komutlar, okşama, tıklama, numaralar ve Mac olayları
 extension Dog {

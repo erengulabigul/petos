@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Yeşil top (koddan üretilen pixel art)
 enum BallArt {
