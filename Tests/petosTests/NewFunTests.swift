@@ -64,8 +64,7 @@ final class DiaryTests: XCTestCase {
     }
 
     func testSaveAndLoad() {
-        let ud = UserDefaults(suiteName: "petos-diary-test")!
-        ud.removePersistentDomain(forName: "petos-diary-test")
+        let ud = scratchDefaults("diary")
         var d = Diary()
         d.add(\.photos, on: date(12, 5))
         d.save(to: ud)

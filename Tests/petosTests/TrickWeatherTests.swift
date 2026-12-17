@@ -189,8 +189,7 @@ final class TrickWeatherTests: XCTestCase {
     }
 
     func testTreasureBoxSaves() {
-        let d = UserDefaults(suiteName: "petos-treasure-test")!
-        d.removePersistentDomain(forName: "petos-treasure-test")
+        let d = scratchDefaults("treasure")
         var b = TreasureBox()
         XCTAssertTrue(b.add("fossil"))
         XCTAssertFalse(b.add("fossil"))
@@ -221,7 +220,7 @@ final class TrickWeatherTests: XCTestCase {
         XCTAssertFalse(barked)
         XCTAssertEqual(dog.state, .sleeping, "görüşmede uyanıp gezmez")
         dog.poke()
-        XCTAssertTrue(dog.speech?.contains("görüşme") ?? false)
+        XCTAssertTrue(dog.speech?.contains("🤫") ?? false, "görüşmede sessiz olduğunu söyler")
         dog.endMeeting()
         XCTAssertFalse(dog.meeting)
         XCTAssertEqual(dog.state, .trick, "görüşme bitince gerinir")
@@ -280,6 +279,11 @@ final class TrickWeatherTests: XCTestCase {
         XCTAssertEqual(places[0].title, "İzmir, Türkiye", "il adı şehirle aynıysa tekrar yazılmaz")
         XCTAssertEqual(places[1].title, "Izmir")
         XCTAssertTrue(Place.parse(Data(#"{"generationtime_ms":0.1}"#.utf8)).isEmpty)
+        // ülke kodu varsa kısa Türkçe adı yazılır
+        let a = #"{"results":[{"name":"Ankara","latitude":39.9,"longitude":32.8,"country_code":"TR","country":"Türkiye Cumhuriyeti","admin1":"Ankara"},{"name":"Berlin","latitude":52.5,"longitude":13.4,"country_code":"DE","country":"Almanya Federal Cumhuriyeti","admin1":"Berlin"}]}"#
+        XCTAssertEqual(Place.parse(Data(a.utf8)).map(\.title), ["Ankara, Türkiye", "Berlin, Almanya"])
+        XCTAssertEqual(Place.shortened("Ankara, Türkiye Cumhuriyeti"), "Ankara, Türkiye")
+        XCTAssertEqual(Place.shortened("Berlin, Almanya"), "Berlin, Almanya")
         let url = WeatherAPI.forecastURL(lat: 41.0123, lon: 28.9876)!.absoluteString
         XCTAssertTrue(url.contains("latitude=41.012") && url.contains("weather_code"))
     }
@@ -316,6 +320,23 @@ final class TrickWeatherTests: XCTestCase {
         dog.weather = WeatherNow(sky: .snow, temp: -1)
         XCTAssertTrue(dog.weatherMood())
         XCTAssertEqual(dog.state, .airborne, "kar tanesi yakalamaya zıplar")
+    }
+
+    // MARK: Yazı görüntüleri
+
+    func testTextImagesAreCached() {
+        let a = TextImages.bubble("Hav! Çok güzel bir gün ☀️", maxWidth: 200)
+        let b = TextImages.bubble("Hav! Çok güzel bir gün ☀️", maxWidth: 200)
+        XCTAssertTrue(a === b, "aynı söz yeniden dizilmez")
+        XCTAssertGreaterThan(a.size.width, 40)
+        XCTAssertLessThanOrEqual(a.size.width, 200)
+        let long = TextImages.bubble(String(repeating: "uzun söz ", count: 20), maxWidth: 120)
+        XCTAssertLessThanOrEqual(long.size.width, 120, "balon alandan geniş olmaz")
+        XCTAssertGreaterThan(long.size.height, a.size.height, "uzun söz alt satıra geçer")
+        XCTAssertTrue(TextImages.outlined("z", size: 11.1) === TextImages.outlined("z", size: 11.2), "yarım puntoya yuvarlanır")
+        XCTAssertTrue(TextImages.emoji("🦖", size: 22) === TextImages.emoji("🦖", size: 22))
+        let rep = a.representations.first as? NSBitmapImageRep
+        XCTAssertEqual(rep?.pixelsWide, Int(ceil(a.size.width * TextImages.scale)), "retina çözünürlüğünde")
     }
 
     // MARK: Günlük ve rozetler

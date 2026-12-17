@@ -39,13 +39,11 @@ final class LearningTests: XCTestCase {
     }
 
     func testSaveAndLoad() {
-        let d = UserDefaults(suiteName: "petos-tests")!
-        d.removePersistentDomain(forName: "petos-tests")
+        let d = scratchDefaults("play")
         var l = Learning()
         l.reward(.tailChase)
         l.save(to: d)
         XCTAssertEqual(Learning.load(from: d), l)
-        d.removePersistentDomain(forName: "petos-tests")
     }
 }
 

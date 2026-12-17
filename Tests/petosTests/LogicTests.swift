@@ -63,9 +63,7 @@ final class NeedsTests: XCTestCase {
     }
 
     func testSaveLoadRoundTrip() {
-        let suite = "petos-tests"
-        let d = UserDefaults(suiteName: suite)!
-        defer { d.removePersistentDomain(forName: suite) }
+        let d = scratchDefaults("needs")
         let t0 = Date(timeIntervalSince1970: 1_000_000)
         Needs(hunger: 0.2, mood: 0.8).save(to: d, now: t0)
         let loaded = Needs.load(from: d, now: t0.addingTimeInterval(540))   // 9 dakika sonra

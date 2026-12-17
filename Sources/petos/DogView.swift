@@ -330,12 +330,11 @@ final class DogView: NSView {
         let rise = min(1, age / 0.35)
         let y = ground + 4 + CGFloat(rise * (2 - rise)) * 18 + CGFloat(sin(age * 5)) * 1.5
         let alpha = CGFloat(min(1, max(0, (DogView.treasureShown - age) / 0.5)))
-        let font = NSFont.systemFont(ofSize: 22)
-        let str = NSAttributedString(string: t.emoji, attributes: [.font: font])
-        let sz = str.size()
+        let img = TextImages.emoji(t.emoji, size: 22)
+        let sz = img.size
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current?.cgContext.setAlpha(alpha)
-        str.draw(at: NSPoint(x: x - sz.width / 2, y: y))
+        drawSmooth(img, in: NSRect(x: x - sz.width / 2, y: y, width: sz.width, height: sz.height))
         // parıltı (nadirlerde daha çok)
         let n = t.rarity == .rare ? 4 : 2
         for i in 0..<n {
@@ -404,22 +403,12 @@ final class DogView: NSView {
     /// Konuşma balonu: normalde başın üstünde. Üstte yer yoksa (menü çubuğunun hemen altı) yana geçer.
     /// side / otherSide: yana geçerken balonun yaslanacağı x (önce sağ, sığmazsa sol)
     private func drawBubble(_ s: String, bottom: CGFloat, centerX: CGFloat, side: CGFloat, otherSide: CGFloat) {
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.monospacedSystemFont(ofSize: 12, weight: .bold),
-            .foregroundColor: NSColor(srgbRed: 0.24, green: 0.13, blue: 0.06, alpha: 1),
-        ]
-        let para = NSMutableParagraphStyle()
-        para.alignment = .center
-        para.lineBreakMode = .byWordWrapping
-        var at = attrs
-        at[.paragraphStyle] = para
-        let str = NSAttributedString(string: s, attributes: at)
         // balonun kalabileceği alan: panel ∩ ekran
         let area = (screenClip.map { $0.intersection(bounds) } ?? bounds).insetBy(dx: 2, dy: 2)
         // uzun sözler alt satıra geçer: balon hiçbir zaman alandan geniş olmaz
         let maxText = max(60, min(220, area.width - 14))
-        let fit = str.boundingRect(with: NSSize(width: maxText, height: 400), options: [.usesLineFragmentOrigin])
-        let sz = NSSize(width: ceil(min(fit.width, maxText)), height: ceil(fit.height))
+        let text = TextImages.bubble(s, maxWidth: maxText)
+        let sz = text.size
         var box = NSRect(x: centerX - sz.width / 2 - 7, y: bottom + 5, width: sz.width + 14, height: sz.height + 8)
         var tail = true
         if box.maxY > area.maxY, !area.isEmpty {
@@ -448,8 +437,16 @@ final class DogView: NSView {
             NSColor.white.setFill()
             NSRect(x: tx - 4, y: box.minY - 0.5, width: 8, height: 2.5).fill()
         }
-        str.draw(with: NSRect(x: box.minX + 7, y: box.minY + 4, width: sz.width, height: sz.height),
-                 options: [.usesLineFragmentOrigin])
+        drawSmooth(text, in: NSRect(x: box.minX + 7, y: box.minY + 4, width: sz.width, height: sz.height))
+    }
+
+    /// Yazı görüntüleri 2 kat çözünürlükte: 1x ekranda pürüzsüz küçülsün (piksel çizimler keskin kalır)
+    private func drawSmooth(_ img: NSImage, in r: NSRect) {
+        let g = NSGraphicsContext.current
+        let old = g?.imageInterpolation ?? .none
+        g?.imageInterpolation = .high
+        img.draw(in: r)
+        g?.imageInterpolation = old
     }
 
     private static let heartRows = [".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."]
@@ -475,15 +472,8 @@ final class DogView: NSView {
     }
 
     private func drawText(_ s: String, at p: NSPoint, size: CGFloat) {
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.monospacedSystemFont(ofSize: size, weight: .heavy),
-            .foregroundColor: NSColor.white,
-            .strokeColor: NSColor.black,
-            .strokeWidth: -4.0,
-        ]
-        let str = NSAttributedString(string: s, attributes: attrs)
-        let sz = str.size()
-        str.draw(at: NSPoint(x: p.x - sz.width / 2, y: p.y))
+        let img = TextImages.outlined(s, size: size)
+        drawSmooth(img, in: NSRect(x: p.x - img.size.width / 2, y: p.y, width: img.size.width, height: img.size.height))
     }
 
     // MARK: - Fare: tıkla = havla, sürükle = kucakla ve fırlat, oyuncağından tut = çekiştir

@@ -186,7 +186,7 @@ final class CareGameTests: XCTestCase {
     }
 
     func testDirtIsSaved() {
-        let d = UserDefaults(suiteName: "petos-care-\(UUID())")!
+        let d = scratchDefaults("care")
         var n = Needs()
         n.dirt = 0.5
         n.save(to: d)
@@ -208,7 +208,7 @@ final class CareGameTests: XCTestCase {
         XCTAssertTrue(Badges.announcement(new).contains("İlk ödül"))
         XCTAssertTrue(Badges.announcement(Array(BadgeBook.all.prefix(3))).contains("3 yeni rozet"))
 
-        let d = UserDefaults(suiteName: "petos-badges-\(UUID())")!
+        let d = scratchDefaults("badges")
         b.save(to: d)
         XCTAssertEqual(Set(Badges.load(from: d).earned.keys), ["treat1", "play10"])
     }
@@ -236,7 +236,7 @@ final class CareGameTests: XCTestCase {
         XCTAssertEqual(diary.totals.plays, 20, "toplam silinen günleri de sayar")
 
         // eski sürümün kaydı: yeni alanlar ve toplam yok
-        let d = UserDefaults(suiteName: "petos-old-\(UUID())")!
+        let d = scratchDefaults("old")
         let old = #"{"2026-12-16":{"plays":3,"meals":2,"treats":0,"pets":1,"sleep":120,"tricks":0,"commands":0,"dances":0,"greets":0,"breaks":1,"photos":0,"learned":0}}"#
         d.set(Data(old.utf8), forKey: "diary")
         let loaded = Diary.load(from: d)
@@ -288,7 +288,7 @@ final class CareGameTests: XCTestCase {
     }
 
     func testFurniturePrefsSaved() {
-        let d = UserDefaults(suiteName: "petos-furn-\(UUID())")!
+        let d = scratchDefaults("furn")
         let p = Prefs(defaults: d)
         XCTAssertEqual(p.bedStyle, BedStyle(color: .blue, pattern: .plain, name: Prefs.defaultName))
         p.bedColor = .green; p.bedPattern = .dots; p.bedName = false; p.bowlColor = .purple; p.bowlMark = .heart

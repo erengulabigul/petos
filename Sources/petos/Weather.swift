@@ -90,6 +90,17 @@ struct Place: Equatable {
     var lon: Double
     var title: String { detail.isEmpty ? name : "\(name), \(detail)" }
 
+    /// Ülkenin kısa Türkçe adı: "Türkiye Cumhuriyeti" değil "Türkiye"
+    static func countryName(code: String?, fallback: String?) -> String? {
+        if let code, let n = Locale(identifier: "tr_TR").localizedString(forRegionCode: code), !n.isEmpty { return n }
+        return fallback
+    }
+
+    /// Eski sürümün kaydettiği uzun ülke adını kısalt
+    static func shortened(_ title: String) -> String {
+        title.hasSuffix(", Türkiye Cumhuriyeti") ? String(title.dropLast(" Cumhuriyeti".count)) : title
+    }
+
     static func parse(_ data: Data) -> [Place] {
         struct Response: Decodable {
             struct Result: Decodable {
@@ -97,13 +108,15 @@ struct Place: Equatable {
                 let latitude: Double
                 let longitude: Double
                 let country: String?
+                let country_code: String?
                 let admin1: String?
             }
             let results: [Result]?
         }
         guard let r = try? JSONDecoder().decode(Response.self, from: data) else { return [] }
         return (r.results ?? []).map { x in
-            let parts = [x.admin1, x.country].compactMap { $0 }.filter { !$0.isEmpty && $0 != x.name }
+            let parts = [x.admin1, countryName(code: x.country_code, fallback: x.country)]
+                .compactMap { $0 }.filter { !$0.isEmpty && $0 != x.name }
             return Place(name: x.name, detail: parts.joined(separator: ", "), lat: x.latitude, lon: x.longitude)
         }
     }

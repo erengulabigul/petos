@@ -153,7 +153,7 @@ final class Prefs: ObservableObject {
         snow = get("snow", true)
         danceToMusic = get("danceToMusic", true)
         weatherOn = get("weatherOn", false)
-        weatherPlace = get("weatherPlace", "")
+        weatherPlace = Place.shortened(get("weatherPlace", ""))
         weatherLat = get("weatherLat", 0.0)
         weatherLon = get("weatherLon", 0.0)
         weatherDress = get("weatherDress", true)
