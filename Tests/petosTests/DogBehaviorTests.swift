@@ -73,4 +73,30 @@ final class DogBehaviorTests: XCTestCase {
         run(seconds: 4) { d in if d.state == .walking { gaits.insert(d.running) } }
         XCTAssertEqual(gaits.count, 1)
     }
+
+    /// İki monitör (sol 1x Dock'lu, sağ Retina biraz yukarıda): eskiden sınırın dibinde
+    /// sağa sola zıplayıp dakikada birkaç kez ekran değiştiriyordu
+    func testTwoMonitorsNoHoppingAtBoundary() {
+        let left = ScreenArea(groundID: -1, frame: CGRect(x: 0, y: 0, width: 1920, height: 1080), groundY: 990, topY: 30)
+        let right = ScreenArea(groundID: -2, frame: CGRect(x: 1920, y: 59, width: 1440, height: 900), groundY: 959, topY: 59)
+        world.load(screens: [left, right], windows: [], primaryHeight: 1080)
+        dog.bowlRect = { nil }
+        dog.cursor = { CGPoint(x: 600, y: 500) }   // imleç solda: ziyaretler sol ekrana
+        dog.x = 1800; dog.y = 990; dog.fall()
+        var crossings = 0, wasLeft = true, landedNearEdge = 0, prevState = dog.state
+        var crossedSinceLanding = false
+        for _ in 0..<(60 * 60 * 20) {   // 20 dakika
+            dog.update(1.0 / 60)
+            let isLeft = dog.x < 1920
+            if isLeft != wasLeft { crossings += 1; wasLeft = isLeft; crossedSinceLanding = true }
+            if prevState == .airborne, dog.state != .airborne, crossedSinceLanding {
+                crossedSinceLanding = false
+                if abs(dog.x - 1920) < 100 { landedNearEdge += 1 }
+            }
+            prevState = dog.state
+        }
+        XCTAssertGreaterThan(crossings, 0, "öbür ekrana da gitmeli")
+        XCTAssertLessThanOrEqual(crossings, 16, "20 dakikada \(crossings) kez ekran değiştirdi")
+        XCTAssertEqual(landedNearEdge, 0, "ekran değiştirince sınırın dibine konmamalı")
+    }
 }

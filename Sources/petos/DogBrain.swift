@@ -126,7 +126,16 @@ extension Dog {
         state = .walking
     }
 
-    struct Option { let plan: Plan; let launchX: CGFloat; let landing: CGPoint }
+    struct Option {
+        let plan: Plan
+        let launchX: CGFloat
+        let landing: CGPoint
+        /// Bir ekranın zemininden yan ekranın zeminine geçiş
+        var crossesScreen = false
+    }
+
+    /// Bir ekrandan yan ekrana geçtikten sonra bu kadar saniye kendi isteğiyle geri geçmez
+    static let screenHopCooldown: Double = 120
 
     /// Bulunduğu yerden yapılabilecek zıplama ve tırmanmalar
     func adventureOptions(from seg: Platform) -> [Option] {
@@ -137,6 +146,20 @@ extension Dog {
         // Zıplama seçenekleri
         for p in world.platforms where !(p.id == seg.id && p.x0 == seg.x0) && p.x1 - p.x0 >= 50 {
             let up = y - p.y   // pozitif = hedef daha yukarıda
+            // Yan yana iki ekranın zeminleri: sınırdan atlayıp öbür ekranın rahatça içine kon.
+            // (Sınırın hemen ötesine konarsa geri dönerken sınırın dibinde sağa sola zıplayıp durur.)
+            if World.isGround(seg.id), World.isGround(p.id), up <= maxJumpUp {
+                let rightSide = abs(p.x0 - seg.x1) < 2, leftSide = abs(p.x1 - seg.x0) < 2
+                guard rightSide || leftSide else { continue }
+                let into = CGFloat.random(in: 110...230)
+                let lx = rightSide ? seg.x1 - 20 : seg.x0 + 20
+                let tx = rightSide ? min(p.x0 + into, p.x1 - half) : max(p.x1 - into, p.x0 + half)
+                if inSeg(lx), (rightSide ? tx > p.x0 + half : tx < p.x1 - half) {
+                    options.append(Option(plan: .jump(platform: p.id, offset: tx), launchX: lx,
+                                          landing: CGPoint(x: tx, y: p.y), crossesScreen: true))
+                }
+                continue
+            }
             var pairs: [(CGFloat, CGFloat)] = []   // (kalkış x, iniş x)
             if up > 0 {
                 guard up <= maxJumpUp else { continue }
@@ -180,12 +203,22 @@ extension Dog {
 
     /// Başka bir pencereye zıplama ya da tırmanma planı yap.
     private func tryAdventure(from seg: Platform) -> Bool {
-        guard let pick = adventureOptions(from: seg).randomElement() else { return false }
+        var opts = adventureOptions(from: seg)
+        // Ekran değiştirmek ara sıra olsun: az önce geçtiyse hiç, başka seçenek varsa daha seyrek
+        let cross = opts.filter { $0.crossesScreen }
+        if !cross.isEmpty {
+            let others = opts.count - cross.count
+            if clock - screenHopAt < Dog.screenHopCooldown || Double.random(in: 0..<1) < (others > 0 ? 0.7 : 0.6) {
+                opts.removeAll { $0.crossesScreen }
+            }
+        }
+        guard let pick = opts.randomElement() else { return false }
         take(pick)
         return true
     }
 
     private func take(_ o: Option, run: Bool? = nil) {
+        if o.crossesScreen { screenHopAt = clock }   // hedef peşinde geçtiyse de hemen geri dönmesin
         plan = o.plan
         if abs(o.launchX - x) < 2 { arrived() } else { walk(to: o.launchX, run: run) }
     }

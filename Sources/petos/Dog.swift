@@ -213,6 +213,8 @@ final class Dog {
     var lastCommand: (Command, Double)?
     /// Pencere kenarından sarkıyor: bu zamana kadar tırmanmaz
     var hangUntil: Double = -1
+    /// En son kendi isteğiyle yan ekrana geçtiği zaman
+    var screenHopAt: Double = -1000
     /// "Bekle" komutu: bu zamana kadar yerinden ayrılmaz
     var stayUntil: Double = -1
     /// Ödül: hangi numaraya verildi
